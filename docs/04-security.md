@@ -1,26 +1,22 @@
 # Security
 
-No auth (roles, JWT, `SecurityFilterChain`) has been implemented yet — this document currently covers only the logging/audit policy established alongside the application-level update-logging infrastructure. It will grow as `auth` and role/permission work land.
+No auth (roles, JWT, `SecurityFilterChain`) has been implemented yet — this document currently covers the PHI-logging rule, the audit (`createdBy`/`updatedBy`) policy, and the error-response leakage rule. It will grow as `auth` and role/permission work land.
 
 ## PHI/PII in logs — golden rule
 
 Never log a raw request/response body, a full entity, or any field containing a patient/clinician name, DOB, diagnosis, address, phone number, or national ID. Log identifiers (`patientId`) instead of the person. This applies to every log line at every level, including `debug`.
 
-## Update-audit logging
+## Auditing (createdBy / updatedBy)
 
-`common/audit/UpdateAuditAspect.java` (see [01-project-overview.md](01-project-overview.md)) automatically logs every write (`create*`/`update*`/`patch*`/`save*`/`delete*`/`remove*`/`cancel*`) executed by any feature's `*ServiceImpl`. To stay compliant with the PHI rule above by construction, it logs only:
+Spring Data JPA auditing (`@EnableJpaAuditing(auditorAwareRef = "auditorAwareImpl")` on `HealthCareApplication`, with `common/audit/AuditorAwareImpl.kt` — see [01-project-overview.md](01-project-overview.md)) populates `createdAt`/`updatedAt` and, once auth exists, `createdBy`/`updatedBy` on entities that carry the annotations. `AuditorAwareImpl` currently returns the fixed string `"System User"` because no authenticated actor exists yet.
 
-- the service class and method name
-- call duration
-- success/failure and, on failure, the exception type/message
+The earlier AOP `UpdateAuditAspect` write-logging aspect was removed in commit `7f9cbe3`; the JPA-auditing approach does **not** log method arguments or return values, so the PHI rule above holds by construction. If a feature needs richer audit detail (e.g. "which patient record changed"), log the numeric/UUID id explicitly and deliberately inside that service method — never as a blanket argument dump.
 
-It never logs method arguments or return values. **Do not modify the aspect to dump arguments/results** — if a feature needs richer audit detail (e.g. "which patient record changed"), log the numeric/UUID id explicitly and deliberately inside that service method, never as a blanket dump from the aspect.
+Once `auth` exists, `AuditorAwareImpl` should read the principal from `SecurityContextHolder` instead of returning `"System User"`, completing the `createdBy`/`updatedBy` audit trail referenced in `CLAUDE.md` §11.
 
-Once authentication exists, the aspect should be extended to include the acting user's id (from `SecurityContextHolder`), completing the `createdBy`/`updatedBy`-style audit trail referenced in `CLAUDE.md` §11.
+## Correlation IDs (not currently implemented)
 
-## Correlation IDs
-
-`common/config/CorrelationIdFilter.java` assigns/propagates an `X-Correlation-Id` per request via MDC, present in every log line for that request (see [01-project-overview.md](01-project-overview.md)). This is infrastructure, not authentication — it carries no PHI and is safe to echo back to clients and to log at any level.
+A correlation-id filter (`common/config/CorrelationIdFilter.java`) previously assigned/propagated an `X-Correlation-Id` per request via MDC; it carried no PHI and was safe to echo to clients and log at any level. It was removed in commit `7f9cbe3` (alongside the AOP audit aspect), so the `correlationId` placeholder in `logback-spring.xml` is currently unpopulated. Re-add a filter when request tracing is needed.
 
 ## Error responses — no leakage to the client
 
@@ -35,5 +31,6 @@ Once authentication exists, the aspect should be extended to include the acting 
 ## Known gaps (tracked, not yet addressed)
 
 - No `SecurityFilterChain` / endpoint authorization yet — all endpoints are currently unsecured by default. Must be closed before any real feature ships (`CLAUDE.md` §11).
-- No `createdBy`/`updatedBy` actor attribution yet — depends on auth existing first.
+- No real `createdBy`/`updatedBy` actor attribution yet — `AuditorAwareImpl` returns the fixed `"System User"` until auth exists; switch it to `SecurityContextHolder` once auth lands.
+- No correlation-id propagation yet — `CorrelationIdFilter` was removed in commit `7f9cbe3`; the `correlationId` MDC placeholder is currently unpopulated.
 - No JWT exception handlers yet — the `ExpiredJwtException` / `JwtException` handlers were removed during the envelope refactor because the `io.jsonwebtoken` (`jjwt`) dependency is not on the classpath. Re-add when `auth` + the dependency land.

@@ -7,30 +7,28 @@ Elevate Health Care backend — Spring Boot 4.1.0, Java 26, Maven. Group `com.el
 Feature-sliced packages under `com.elevate.health_care`:
 
 ```
-common/            cross-cutting code shared by every feature
-├── config/        @Configuration classes + servlet filters
-├── audit/         cross-cutting auditing (update-logging aspect)
-├── exception/      (not yet created — add on first custom exception)
-└── util/           (not yet created)
+common/                 cross-cutting code shared by every feature
+├── audit/              Spring Data JPA auditing — AuditorAwareImpl (createdBy/updatedBy)
+├── exception_handler/  global @RestControllerAdvice — HealthCareExceptionHandler
+├── respose/            response envelope — ResponseUtils (sealed Success/Fail)
+├── config/             (not yet created — @Configuration classes, filters)
+├── exception/          (not yet created — custom domain exceptions)
+└── util/               (not yet created — stateless helpers)
 ```
 
 No feature packages (`patient`, `appointment`, `doctor`, `auth`, …) exist yet — this is a pre-feature scaffold.
 
 ## Cross-cutting infrastructure
 
-### Correlation IDs
+### Correlation IDs (not currently implemented)
 
-`common/config/CorrelationIdFilter.java` — a servlet filter (highest precedence) that reads/generates an `X-Correlation-Id` header per request and puts it in SLF4J's MDC under key `correlationId`, echoing it back on the response. Every log line emitted while handling a request carries this ID, so a single request can be traced across layers without correlating by timestamp.
+A correlation-id filter (`common/config/CorrelationIdFilter.java`) previously read/generated an `X-Correlation-Id` per request and placed it in SLF4J's MDC under `correlationId`. It was removed when the AOP update-audit aspect was replaced with Spring Data JPA auditing (commit `7f9cbe3`), so the `correlationId` placeholder in the `logback-spring.xml` pattern is currently always the default (`-`) and a request can't yet be traced across layers by ID. Re-add a filter/populator when request tracing is needed again.
 
-### Update-audit logging
+### Auditing (createdBy / updatedBy)
 
-`common/audit/UpdateAuditAspect.java` — an AspectJ `@Around` aspect that automatically wraps every write method (`create*`, `update*`, `patch*`, `save*`, `delete*`, `remove*`, `cancel*`) on any `*ServiceImpl` class in any feature package. It logs, at `info` (or `warn` on failure):
+`@EnableJpaAuditing(auditorAwareRef = "auditorAwareImpl")` on `HealthCareApplication` together with `common/audit/AuditorAwareImpl.kt` provide Spring Data JPA auditing. Entities carrying `@CreatedDate` / `@LastModifiedDate` (and, once auth exists, `@CreatedBy` / `@LastModifiedBy`) get `createdAt` / `updatedAt` / `createdBy` / `updatedBy` populated automatically. No entity uses it yet (pre-feature scaffold).
 
-- which service/method was invoked
-- how long it took
-- success or failure (with exception type/message on failure)
-
-It deliberately never logs method arguments or return values, since those may carry PHI — see [04-security.md](04-security.md). This means every future feature's service layer gets write-operation logging for free, with no per-service boilerplate.
+`AuditorAwareImpl` currently returns the fixed string `"System User"` — until authentication exists it can't know the real actor. Once `auth` lands, change it to read the principal from `SecurityContextHolder` (see [04-security.md](04-security.md) known gaps), completing the `createdBy`/`updatedBy`-style audit trail referenced in `CLAUDE.md` §11. This replaced the earlier AOP `UpdateAuditAspect` write-logging aspect (commit `7f9cbe3`).
 
 ### Logging configuration
 
@@ -45,11 +43,16 @@ It deliberately never logs method arguments or return values, since those may ca
 
 ## Dependencies added
 
-- `spring-boot-starter-aspectj` — provides AspectJ support for `UpdateAuditAspect`. (Note: in Spring Boot 4.1.0 this replaced the older `spring-boot-starter-aop` artifact id.)
+- `org.jetbrains.kotlin:kotlin-stdlib-jdk8` + `kotlin-maven-plugin` (jpa, all-open, spring plugins) — Kotlin/Java coexistence; see "Java / Kotlin coexistence" below.
+- `spring-boot-starter-aspectj` — remains in the pom from the earlier AOP `UpdateAuditAspect`; that aspect was removed (commit `7f9cbe3`), so the dependency is currently unused and a candidate for removal.
+
+## Java / Kotlin coexistence
+
+`kotlin-maven-plugin` compiles `src/main/java` for both Java and Kotlin in the `compile` phase, with the `jpa` (no-arg constructors for JPA entities), `all-open`, and `spring` (opens Kotlin classes for Spring proxying) compiler plugins. `.kt` files live alongside `.java` in the same feature packages — no separate `kotlin/` source root. Prefer Kotlin `data class` for DTOs and `sealed class` for the response envelope; entities can be Java or Kotlin (the all-open plugin keeps Kotlin entity classes subclassable for Hibernate). Lombok (`@Slf4j`, `@RequiredArgsConstructor`) does **not** process Kotlin sources — use SLF4J `LoggerFactory` and constructor injection directly in `.kt` files.
 
 ## Configuration profiles
 
-See `application.properties` / `application-dev.properties` / `application-prod.properties`. No new profile-specific keys were introduced by the logging work — `logback-spring.xml` applies uniformly across profiles, and existing `logging.level.com.elevate.health_care` overrides in `application-prod.properties` still take effect.
+`application.properties` defaults `spring.profiles.active=dev`; production activates `prod` via the `SPRING_PROFILES_ACTIVE` env var (see the Dockerfile and `.env.example`) — never activate more than one profile at a time (`CLAUDE.md` §4). `logback-spring.xml` applies uniformly across profiles; `logging.level.*` overrides in `application-<profile>.properties` still take effect.
 
 ## Deployment / Docker
 
