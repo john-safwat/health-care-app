@@ -22,7 +22,18 @@ Once authentication exists, the aspect should be extended to include the acting 
 
 `common/config/CorrelationIdFilter.java` assigns/propagates an `X-Correlation-Id` per request via MDC, present in every log line for that request (see [01-project-overview.md](01-project-overview.md)). This is infrastructure, not authentication — it carries no PHI and is safe to echo back to clients and to log at any level.
 
+## Error responses — no leakage to the client
+
+`common/exception_handler/HealthCareExceptionHandler.kt` (`@RestControllerAdvice`) maps every handled exception to the `ResponseUtils.Fail` envelope (`code` / `status` / `message` / optional `errors`). It follows the same PHI rule as logging:
+
+- The **client-facing `message` is generic** — it never contains `exception.toString()`, a raw exception message, or a stack trace. The previous generic handler leaked `exception.toString()` and the request description into the body; that is no longer the case.
+- The **detail is logged server-side only** (SLF4J, with the request path as an opaque identifier), never in the response body.
+- Request paths logged carry only opaque resource identifiers, consistent with "no PHI in URLs" (`CLAUDE.md` §11).
+
+> **Open tension with `CLAUDE.md` §10:** §10 mandates `ProblemDetail` (RFC 7807) as the error envelope produced from the global handler. `ResponseUtils.Fail` currently serves as both the success/fail wrapper and the error envelope, and carries no `timestamp`/`path` (the old `ErrorResponseDto` had both). Reconciling `ProblemDetail` vs. `Fail` is tracked as a follow-up in [2026-08-07_error-response-envelope.md](walkthroughs/2026-08-07_error-response-envelope.md).
+
 ## Known gaps (tracked, not yet addressed)
 
 - No `SecurityFilterChain` / endpoint authorization yet — all endpoints are currently unsecured by default. Must be closed before any real feature ships (`CLAUDE.md` §11).
 - No `createdBy`/`updatedBy` actor attribution yet — depends on auth existing first.
+- No JWT exception handlers yet — the `ExpiredJwtException` / `JwtException` handlers were removed during the envelope refactor because the `io.jsonwebtoken` (`jjwt`) dependency is not on the classpath. Re-add when `auth` + the dependency land.
