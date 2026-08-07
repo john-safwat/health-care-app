@@ -1,5 +1,6 @@
 # Walkthroughs Index
 
+- [2026-08-08 — JPA auditing `BaseEntity` + retire `TranslationResolver`](2026-08-08_jpa-auditing-base-entity.md) — Kotlin `@MappedSuperclass` carrying `createdAt`/`updatedAt`/`createdBy`/`updatedBy` onto every future entity; `TranslationResolver` and its test retired.
 - [2026-08-08 — Localization (i18n) foundation](2026-08-08_i18n-localization-foundation.md) — `Accept-Language`-driven English/Arabic system messages, automatic Bean Validation message localization, `spring-boot-starter-validation` added, documented domain-data translation pattern.
 - [2026-08-07 — Error response envelope](2026-08-07_error-response-envelope.md) — `ResponseUtils` sealed `Success`/`Fail` envelope + `HealthCareExceptionHandler` refactor to match it.
 - [2026-08-07 — Docker deployment image](2026-08-07_docker-deployment-image.md) — multi-stage Dockerfile, `.dockerignore`, `.env.example` for VPS deployment.

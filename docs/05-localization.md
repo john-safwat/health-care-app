@@ -49,14 +49,17 @@ No feature package exists yet that owns translatable content (e.g. a doctor spec
 - One column per translatable field per supported locale, on the same table as the entity: `name_en`, `name_ar` (and `description_en`, `description_ar`, …), added in the migration that creates the table.
 - The default-locale column (`name_en`, matching `SupportedLocales.DEFAULT`) is `NOT NULL`; other locale columns may be nullable until translated — a partially-translated row still has a usable value to fall back to, same as an unoverridden message-bundle key (§ above).
 - No join, no `@EntityGraph`/`JOIN FETCH`, no child entity — the translated text loads with the aggregate root in a single query like any other column.
-- The mapper builds a small `locale → value` map from the suffixed fields at request time and resolves it through the same [`TranslationResolver.resolve(...)`](../src/main/java/com/elevate/health_care/common/util/TranslationResolver.kt) helper used everywhere else, so the fallback rule (missing locale → `SupportedLocales.DEFAULT`) stays identical across the app regardless of where the translated value came from:
+- The mapper builds a small `locale → value` map from the suffixed fields at request time and resolves it through a tiny lookup helper, so the fallback rule (missing locale → `SupportedLocales.DEFAULT`) stays identical across the app regardless of where the translated value came from. A shared `TranslationResolver` helper was originally extracted for this; it has since been retired (no feature has owned translatable domain data yet) and the lookup below is inline-by-design — re-introduce a shared helper only when a second feature needs the same logic:
 
   ```kotlin
   fun toResponse(specialty: Specialty, locale: Locale): SpecialtyResponse {
-      val name = TranslationResolver.resolve(
-          mapOf("en" to specialty.nameEn, "ar" to specialty.nameAr),
-          locale,
-      ) ?: specialty.nameEn
+      val translations = mapOf(
+          SupportedLocales.ENGLISH.language to specialty.nameEn,
+          SupportedLocales.ARABIC.language to specialty.nameAr,
+      )
+      val name = translations[locale.language]
+          ?: translations[SupportedLocales.DEFAULT.language]
+          ?: specialty.nameEn
 
       return SpecialtyResponse(id = requireNotNull(specialty.id), name = name)
   }

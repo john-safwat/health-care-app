@@ -9,13 +9,15 @@ Feature-sliced packages under `com.elevate.health_care`:
 ```
 common/                 cross-cutting code shared by every feature
 ├── audit/              Spring Data JPA auditing — AuditorAwareImpl (createdBy/updatedBy)
+├── base/               abstract @MappedSuperclass — BaseEntity (createdAt/updatedAt/createdBy/updatedBy)
 ├── exception_handler/  global @RestControllerAdvice — HealthCareExceptionHandler
 ├── respose/            response envelope — ResponseUtils (sealed Success/Fail)
 ├── i18n/               locale + message-key constants — SupportedLocales, MessageKeys
 ├── config/             @Configuration classes — LocalizationConfig (LocaleResolver bean)
-├── exception/          (not yet created — custom domain exceptions)
-└── util/               stateless helpers — TranslationResolver (locale-with-fallback lookup)
+└── exception/          (not yet created — custom domain exceptions)
 ```
+
+`common/util/` previously held `TranslationResolver`, a small helper for the documented-but-not-implemented domain-data translation pattern. The pattern is still documented in [05-localization.md](05-localization.md), but the helper has been retired — no feature has yet owned translatable domain data, and the locale-suffixed-column translation logic is small enough to re-derive in a mapper when the first feature needs it. Re-introduce it only if a second feature needs the same lookup.
 
 No feature packages (`patient`, `appointment`, `doctor`, `auth`, …) exist yet — this is a pre-feature scaffold.
 
@@ -27,7 +29,7 @@ A correlation-id filter (`common/config/CorrelationIdFilter.java`) previously re
 
 ### Auditing (createdBy / updatedBy)
 
-`@EnableJpaAuditing(auditorAwareRef = "auditorAwareImpl")` on `HealthCareApplication` together with `common/audit/AuditorAwareImpl.kt` provide Spring Data JPA auditing. Entities carrying `@CreatedDate` / `@LastModifiedDate` (and, once auth exists, `@CreatedBy` / `@LastModifiedBy`) get `createdAt` / `updatedAt` / `createdBy` / `updatedBy` populated automatically. No entity uses it yet (pre-feature scaffold).
+`@EnableJpaAuditing(auditorAwareRef = "auditorAwareImpl")` on `HealthCareApplication` together with `common/audit/AuditorAwareImpl.kt` provide Spring Data JPA auditing. Entities carrying `@CreatedDate` / `@LastModifiedDate` (and, once auth exists, `@CreatedBy` / `@LastModifiedBy`) get `createdAt` / `updatedAt` / `createdBy` / `updatedBy` populated automatically. The four columns themselves are defined once on `common/base/BaseEntity.kt`, a Kotlin `@MappedSuperclass` registered with `AuditingEntityListener`; every future `@Entity` should `extends BaseEntity` (Kotlin: `: BaseEntity()`) rather than redeclaring the columns. No entity uses it yet (pre-feature scaffold).
 
 `AuditorAwareImpl` currently returns the fixed string `"System User"` — until authentication exists it can't know the real actor. Once `auth` lands, change it to read the principal from `SecurityContextHolder` (see [04-security.md](04-security.md) known gaps), completing the `createdBy`/`updatedBy`-style audit trail referenced in `CLAUDE.md` §11. This replaced the earlier AOP `UpdateAuditAspect` write-logging aspect (commit `7f9cbe3`).
 
