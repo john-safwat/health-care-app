@@ -8,6 +8,10 @@
 
 - `03-api-reference.md` — endpoint reference (created on first endpoint work).
 
+## Localization
+
+- [05-localization.md](05-localization.md) — supported locales, `Accept-Language` resolution, system/validation message localization, domain-data translation pattern.
+
 ## Security
 
 - [04-security.md](04-security.md) — auth, authorization, PHI handling, logging/audit policy.

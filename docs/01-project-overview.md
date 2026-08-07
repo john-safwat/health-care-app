@@ -11,9 +11,10 @@ common/                 cross-cutting code shared by every feature
 ├── audit/              Spring Data JPA auditing — AuditorAwareImpl (createdBy/updatedBy)
 ├── exception_handler/  global @RestControllerAdvice — HealthCareExceptionHandler
 ├── respose/            response envelope — ResponseUtils (sealed Success/Fail)
-├── config/             (not yet created — @Configuration classes, filters)
+├── i18n/               locale + message-key constants — SupportedLocales, MessageKeys
+├── config/             @Configuration classes — LocalizationConfig (LocaleResolver bean)
 ├── exception/          (not yet created — custom domain exceptions)
-└── util/               (not yet created — stateless helpers)
+└── util/               stateless helpers — TranslationResolver (locale-with-fallback lookup)
 ```
 
 No feature packages (`patient`, `appointment`, `doctor`, `auth`, …) exist yet — this is a pre-feature scaffold.
@@ -29,6 +30,10 @@ A correlation-id filter (`common/config/CorrelationIdFilter.java`) previously re
 `@EnableJpaAuditing(auditorAwareRef = "auditorAwareImpl")` on `HealthCareApplication` together with `common/audit/AuditorAwareImpl.kt` provide Spring Data JPA auditing. Entities carrying `@CreatedDate` / `@LastModifiedDate` (and, once auth exists, `@CreatedBy` / `@LastModifiedBy`) get `createdAt` / `updatedAt` / `createdBy` / `updatedBy` populated automatically. No entity uses it yet (pre-feature scaffold).
 
 `AuditorAwareImpl` currently returns the fixed string `"System User"` — until authentication exists it can't know the real actor. Once `auth` lands, change it to read the principal from `SecurityContextHolder` (see [04-security.md](04-security.md) known gaps), completing the `createdBy`/`updatedBy`-style audit trail referenced in `CLAUDE.md` §11. This replaced the earlier AOP `UpdateAuditAspect` write-logging aspect (commit `7f9cbe3`).
+
+### Localization (i18n)
+
+`common/config/LocalizationConfig.java`'s `LocaleResolver` bean (`AcceptHeaderLocaleResolver`, restricted to `SupportedLocales.ALL`) resolves the response locale from the `Accept-Language` header — English (default) and Arabic today. `spring.messages.basename=i18n/messages` (`application.properties`) points Boot's auto-configured `MessageSource` at `src/main/resources/i18n/messages.properties` / `messages_ar.properties`, which `common/exception_handler/HealthCareExceptionHandler.kt` and, once `spring-boot-starter-validation`'s Bean Validation constraints are in use, `@NotBlank`/etc. both resolve through automatically. See [05-localization.md](05-localization.md) for the full mechanism, the message-key convention, and the documented (not yet implemented) pattern for translating future domain data.
 
 ### Logging configuration
 
