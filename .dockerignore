@@ -1,0 +1,10 @@
+target/
+logs/
+.git/
+.idea/
+.mvn/wrapper/maven-wrapper.jar
+.env
+.env.example
+*.md
+docs/
+compose.yaml

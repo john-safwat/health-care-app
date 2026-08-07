@@ -50,3 +50,19 @@ It deliberately never logs method arguments or return values, since those may ca
 ## Configuration profiles
 
 See `application.properties` / `application-dev.properties` / `application-prod.properties`. No new profile-specific keys were introduced by the logging work — `logback-spring.xml` applies uniformly across profiles, and existing `logging.level.com.elevate.health_care` overrides in `application-prod.properties` still take effect.
+
+## Deployment / Docker
+
+The repo-root `Dockerfile` is a two-stage build:
+
+1. **Build stage** — `eclipse-temurin:26-jdk-alpine`, runs `./mvnw clean package -DskipTests` to produce `target/health_care-*.jar`. Dependencies are resolved in a separate `dependency:go-offline` layer (before `src/` is copied in) so an unchanged `pom.xml` reuses Docker's layer cache across source-only rebuilds.
+2. **Runtime stage** — `eclipse-temurin:26-jre-alpine`, copies only the built jar, runs as a non-root `spring` user, and defaults `SPRING_PROFILES_ACTIVE=prod`. Exposes `8022` (matches `server.port` in `application.properties`).
+
+No secret is baked into the image. `DATABASE`, `DATABASE_URL`, `DATABASE_USERNAME`, `DATABASE_PASSWORD` (consumed by `application-prod.properties`) must be supplied as container environment variables at `docker run` time — see `.env.example` for the full list. Build and run on the VPS with:
+
+```bash
+docker build -t health-care:latest .
+docker run -d --name health-care -p 8022:8022 --env-file .env health-care:latest
+```
+
+`.dockerignore` excludes `target/`, `logs/`, `.git/`, `.idea/`, docs, and env files from the build context.
