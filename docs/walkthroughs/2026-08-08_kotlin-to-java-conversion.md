@@ -80,7 +80,9 @@ The Kotlin→Java choice is irreversible-but-reversible in the same way any larg
 
 ## API changes
 
-None. Every public surface (`AuditorAwareImpl`'s bean name `"auditorAwareImpl"`, `SupportedLocales.ENGLISH`/`.ARABIC`/`.DEFAULT`/`.ALL`, `MessageKeys.ERROR_*`, `BaseEntity` column names, `ResponseUtils.success(...)`/`.fail(...)`/`.toResponseEntity(...)`, `HealthCareExceptionHandler`'s `@ExceptionHandler` mappings, `LocalizationConfig.localeResolver()`) is byte-identical to the pre-conversion Kotlin version. `docs/03-api-reference.md` still doesn't exist (no endpoints yet).
+None at the call-site level. Every public surface (`AuditorAwareImpl`'s bean name `"auditorAwareImpl"`, `SupportedLocales.ENGLISH`/`.ARABIC`/`.DEFAULT`/`.ALL`, `MessageKeys.ERROR_*`, `BaseEntity` column names, `ResponseUtils.success(...)`/`.fail(...)`/`.toResponseEntity(...)`, `HealthCareExceptionHandler`'s `@ExceptionHandler` mappings, `LocalizationConfig.localeResolver()`) is byte-identical to the pre-conversion Kotlin version. `docs/03-api-reference.md` still doesn't exist (no endpoints yet).
+
+> **Follow-up (2026-08-08, same day):** hand-written builders were added to `ResponseBody.Success` / `ResponseBody.Fail` as an alternative construction path — `ResponseBody.Success.<T>builder()...build()` / `ResponseBody.Fail.<T>builder()...build()`. See [2026-08-08_response-body-builders.md](2026-08-08_response-body-builders.md). Additive, not a breaking change: the static factories on `ResponseUtils` are still the primary public API; the builders are an option for callers that prefer incremental fluent construction.
 
 ## Schema changes
 

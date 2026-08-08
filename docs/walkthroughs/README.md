@@ -1,5 +1,6 @@
 # Walkthroughs Index
 
+- [2026-08-08 — Hand-written builders on `ResponseBody.Success` / `.Fail`](2026-08-08_response-body-builders.md) — additive `Builder<T>` static inner classes alongside the existing `ResponseUtils` static factories; no call sites change.
 - [2026-08-08 — Convert all Kotlin sources to Java; remove Kotlin toolchain](2026-08-08_kotlin-to-java-conversion.md) — every `.kt` file rewritten or deleted, `kotlin-maven-plugin` removed from `pom.xml`, the duplicate `maven-compiler-plugin` execution that was silently dropping Lombok is fixed.
 - [2026-08-08 — JPA auditing `BaseEntity` + retire `TranslationResolver`](2026-08-08_jpa-auditing-base-entity.md) — `@MappedSuperclass` carrying `createdAt`/`updatedAt`/`createdBy`/`updatedBy` onto every future entity; `TranslationResolver` and its test retired.
 - [2026-08-08 — Localization (i18n) foundation](2026-08-08_i18n-localization-foundation.md) — `Accept-Language`-driven English/Arabic system messages, automatic Bean Validation message localization, `spring-boot-starter-validation` added, documented domain-data translation pattern.

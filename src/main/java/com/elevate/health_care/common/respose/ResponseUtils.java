@@ -10,15 +10,19 @@ import org.springframework.http.ResponseEntity;
  * {@link #fail(HttpStatus, String, List)} and then {@link #toResponseEntity(ResponseBody)}
  * to obtain the {@link ResponseEntity} that Spring serialises to the wire.
  *
+ * <p>These factories are the primary public API for the common case (a known
+ * {@link HttpStatus} + a message + a payload). For callers that prefer
+ * incremental fluent construction — typically controllers building a response
+ * across multiple conditional branches — each record on
+ * {@link ResponseBody} also exposes a hand-written {@code Builder<T>}:
+ * {@code ResponseBody.Success.<T>builder()...build()} and
+ * {@code ResponseBody.Fail.<T>builder()...build()}. Both paths produce the
+ * same wire format; pick whichever reads better at the call site.
+ *
  * <p>Public surface is byte-identical to the pre-conversion Kotlin version so
  * existing call sites carry over without changes.
  */
 public final class ResponseUtils {
-
-    private ResponseUtils() {
-        // not instantiable — static factories only
-    }
-
     /**
      * A successful response. {@code data} is null only for 204-style no-content successes.
      */
