@@ -14,8 +14,8 @@ The locale-resolution mechanism (Spring's `LocalValidatorFactoryBean` wrapping m
 
 ### `common/i18n/` (new package)
 
-- **`SupportedLocales.kt`** — `ENGLISH`, `ARABIC`, `DEFAULT` (`en`), `ALL`. Single source of truth referenced by the resolver bean, docs, and tests.
-- **`MessageKeys.kt`** — string constants for the 4 system message keys, to prevent typo drift between `HealthCareExceptionHandler` and the `.properties` bundles.
+- **`SupportedLocales.java`** — `ENGLISH`, `ARABIC`, `DEFAULT` (`en`), `ALL`. Single source of truth referenced by the resolver bean, docs, and tests.
+- **`MessageKeys.java`** — string constants for the 4 system message keys, to prevent typo drift between `HealthCareExceptionHandler` and the `.properties` bundles.
 
 ### `common/util/`
 
@@ -23,7 +23,7 @@ The locale-resolution mechanism (Spring's `LocalValidatorFactoryBean` wrapping m
 
 ### `common/config/`
 
-- **`LocalizationConfig.kt`** — `@Configuration` with a `LocaleResolver` bean (`AcceptHeaderLocaleResolver`, default `en`, restricted to `SupportedLocales.ALL`).
+- **`LocalizationConfig.java`** — `@Configuration` with a `LocaleResolver` bean (`AcceptHeaderLocaleResolver`, default `en`, restricted to `SupportedLocales.ALL`).
 
 ### `src/main/resources/`
 
@@ -32,12 +32,12 @@ The locale-resolution mechanism (Spring's `LocalValidatorFactoryBean` wrapping m
 
 ### `common/exception_handler/`
 
-- **`HealthCareExceptionHandler.kt`** — constructor-injected `MessageSource`; every `@ExceptionHandler` method gained a `locale: Locale` parameter (a directly-resolvable Spring MVC handler-method argument) and resolves its message via `messageSource.getMessage(key, null, <previous hardcoded text>, locale)`. The historical English string is passed as the fallback `defaultMessage`, so a missing/malformed key degrades gracefully instead of throwing.
+- **`HealthCareExceptionHandler.java`** *(converted from Kotlin in [2026-08-08_kotlin-to-java-conversion.md](2026-08-08_kotlin-to-java-conversion.md))* — constructor-injected `MessageSource`; every `@ExceptionHandler` method gained a `Locale locale` parameter (a directly-resolvable Spring MVC handler-method argument) and resolves its message via `messageSource.getMessage(key, null, <previous hardcoded text>, locale)`. The historical English string is passed as the fallback `defaultMessage`, so a missing/malformed key degrades gracefully instead of throwing.
 
 ### Tests
 
-- **`common/util/TranslationResolverTest.kt`** — exact-locale hit, fallback-to-default, and neither-present cases.
-- **`common/exception_handler/HealthCareExceptionHandlerTest.kt`** — loads the real `i18n/messages*` bundles (not mocked) and asserts English vs. Arabic output for two handlers, plus an unsupported-locale (French) fallback-to-English case.
+- **`common/util/TranslationResolverTest.kt`** *(deleted 2026-08-08 alongside the helper it covered — see `BaseEntity` walkthrough)*.
+- **`common/exception_handler/HealthCareExceptionHandlerTest.kt`** *(deleted 2026-08-08 alongside the Kotlin→Java conversion — re-add a Java `MockMvc` test alongside the first feature endpoint, per the existing follow-up at the bottom of this walkthrough and the conversion walkthrough).*
 
 ## API changes
 

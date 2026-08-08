@@ -11,13 +11,15 @@ common/                 cross-cutting code shared by every feature
 ├── audit/              Spring Data JPA auditing — AuditorAwareImpl (createdBy/updatedBy)
 ├── base/               abstract @MappedSuperclass — BaseEntity (createdAt/updatedAt/createdBy/updatedBy)
 ├── exception_handler/  global @RestControllerAdvice — HealthCareExceptionHandler
-├── respose/            response envelope — ResponseUtils (sealed Success/Fail)
+├── respose/            response envelope — ResponseBody (sealed Success/Fail records) + ResponseUtils (static factories)
 ├── i18n/               locale + message-key constants — SupportedLocales, MessageKeys
 ├── config/             @Configuration classes — LocalizationConfig (LocaleResolver bean)
 └── exception/          (not yet created — custom domain exceptions)
 ```
 
 `common/util/` previously held `TranslationResolver`, a small helper for the documented-but-not-implemented domain-data translation pattern. The pattern is still documented in [05-localization.md](05-localization.md), but the helper has been retired — no feature has yet owned translatable domain data, and the locale-suffixed-column translation logic is small enough to re-derive in a mapper when the first feature needs it. Re-introduce it only if a second feature needs the same lookup.
+
+Note: the `common/respose/` package directory is misspelled (should be `common/response/`). The typo is preserved in this conversion — renaming it touches every call site in the codebase and is tracked as a follow-up, not bundled here.
 
 No feature packages (`patient`, `appointment`, `doctor`, `auth`, …) exist yet — this is a pre-feature scaffold.
 
@@ -29,13 +31,13 @@ A correlation-id filter (`common/config/CorrelationIdFilter.java`) previously re
 
 ### Auditing (createdBy / updatedBy)
 
-`@EnableJpaAuditing(auditorAwareRef = "auditorAwareImpl")` on `HealthCareApplication` together with `common/audit/AuditorAwareImpl.kt` provide Spring Data JPA auditing. Entities carrying `@CreatedDate` / `@LastModifiedDate` (and, once auth exists, `@CreatedBy` / `@LastModifiedBy`) get `createdAt` / `updatedAt` / `createdBy` / `updatedBy` populated automatically. The four columns themselves are defined once on `common/base/BaseEntity.kt`, a Kotlin `@MappedSuperclass` registered with `AuditingEntityListener`; every future `@Entity` should `extends BaseEntity` (Kotlin: `: BaseEntity()`) rather than redeclaring the columns. No entity uses it yet (pre-feature scaffold).
+`@EnableJpaAuditing(auditorAwareRef = "auditorAwareImpl")` on `HealthCareApplication` together with `common/audit/AuditorAwareImpl.java` provide Spring Data JPA auditing. Entities carrying `@CreatedDate` / `@LastModifiedDate` (and, once auth exists, `@CreatedBy` / `@LastModifiedBy`) get `createdAt` / `updatedAt` / `createdBy` / `updatedBy` populated automatically. The four columns themselves are defined once on `common/base/BaseEntity.java`, a `@MappedSuperclass` registered with `AuditingEntityListener` and using Lombok (`@Getter @Setter @NoArgsConstructor(PROTECTED)`) per the standard entity shape in `CLAUDE.md` §5.2; every future `@Entity` should `extends BaseEntity` rather than redeclaring the columns. No entity uses it yet (pre-feature scaffold).
 
 `AuditorAwareImpl` currently returns the fixed string `"System User"` — until authentication exists it can't know the real actor. Once `auth` lands, change it to read the principal from `SecurityContextHolder` (see [04-security.md](04-security.md) known gaps), completing the `createdBy`/`updatedBy`-style audit trail referenced in `CLAUDE.md` §11. This replaced the earlier AOP `UpdateAuditAspect` write-logging aspect (commit `7f9cbe3`).
 
 ### Localization (i18n)
 
-`common/config/LocalizationConfig.java`'s `LocaleResolver` bean (`AcceptHeaderLocaleResolver`, restricted to `SupportedLocales.ALL`) resolves the response locale from the `Accept-Language` header — English (default) and Arabic today. `spring.messages.basename=i18n/messages` (`application.properties`) points Boot's auto-configured `MessageSource` at `src/main/resources/i18n/messages.properties` / `messages_ar.properties`, which `common/exception_handler/HealthCareExceptionHandler.kt` and, once `spring-boot-starter-validation`'s Bean Validation constraints are in use, `@NotBlank`/etc. both resolve through automatically. See [05-localization.md](05-localization.md) for the full mechanism, the message-key convention, and the documented (not yet implemented) pattern for translating future domain data.
+`common/config/LocalizationConfig.java`'s `LocaleResolver` bean (`AcceptHeaderLocaleResolver`, restricted to `SupportedLocales.ALL`) resolves the response locale from the `Accept-Language` header — English (default) and Arabic today. `spring.messages.basename=i18n/messages` (`application.properties`) points Boot's auto-configured `MessageSource` at `src/main/resources/i18n/messages.properties` / `messages_ar.properties`, which `common/exception_handler/HealthCareExceptionHandler.java` and, once `spring-boot-starter-validation`'s Bean Validation constraints are in use, `@NotBlank`/etc. both resolve through automatically. See [05-localization.md](05-localization.md) for the full mechanism, the message-key convention, and the documented (not yet implemented) pattern for translating future domain data.
 
 ### Logging configuration
 
@@ -50,12 +52,8 @@ A correlation-id filter (`common/config/CorrelationIdFilter.java`) previously re
 
 ## Dependencies added
 
-- `org.jetbrains.kotlin:kotlin-stdlib-jdk8` + `kotlin-maven-plugin` (jpa, all-open, spring plugins) — Kotlin/Java coexistence; see "Java / Kotlin coexistence" below.
+- `org.projectlombok:lombok` — annotation processor wired into `maven-compiler-plugin` per the standard shape in `CLAUDE.md` §5.2 (entities: `@Getter + @Setter + @NoArgsConstructor(PROTECTED)`) and §6 / §18 (services / handlers: `@RequiredArgsConstructor`, `@Slf4j`).
 - `spring-boot-starter-aspectj` — remains in the pom from the earlier AOP `UpdateAuditAspect`; that aspect was removed (commit `7f9cbe3`), so the dependency is currently unused and a candidate for removal.
-
-## Java / Kotlin coexistence
-
-`kotlin-maven-plugin` compiles `src/main/java` for both Java and Kotlin in the `compile` phase, with the `jpa` (no-arg constructors for JPA entities), `all-open`, and `spring` (opens Kotlin classes for Spring proxying) compiler plugins. `.kt` files live alongside `.java` in the same feature packages — no separate `kotlin/` source root. Prefer Kotlin `data class` for DTOs and `sealed class` for the response envelope; entities can be Java or Kotlin (the all-open plugin keeps Kotlin entity classes subclassable for Hibernate). Lombok (`@Slf4j`, `@RequiredArgsConstructor`) does **not** process Kotlin sources — use SLF4J `LoggerFactory` and constructor injection directly in `.kt` files.
 
 ## Configuration profiles
 

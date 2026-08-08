@@ -1,0 +1,92 @@
+package com.elevate.health_care.common.exception_handler;
+
+import com.elevate.health_care.common.i18n.MessageKeys;
+import com.elevate.health_care.common.respose.ResponseBody;
+import com.elevate.health_care.common.respose.ResponseUtils;
+import java.util.List;
+import java.util.Locale;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.MessageSource;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.WebRequest;
+
+/**
+ * Global error handler that maps thrown exceptions to a {@link ResponseBody.Fail}
+ * envelope. Every handler logs the request path (server-side only, never in the
+ * response body) and returns a generic client-facing message; raw exception
+ * messages and stack traces never reach the client (see {@code CLAUDE.md} §10 / §11).
+ *
+ * <p>Client-facing messages are resolved from {@code messageSource} using the request's
+ * {@code Accept-Language}-derived {@link Locale} (see
+ * {@code com.elevate.health_care.common.config.LocalizationConfig}), with the historical
+ * English string passed as the default so a missing/malformed message key degrades to
+ * that text instead of failing the response.
+ */
+@Slf4j
+@RestControllerAdvice
+@RequiredArgsConstructor
+public class HealthCareExceptionHandler {
+
+    private final MessageSource messageSource;
+
+    /**
+     * {@link MessageSource#getMessage(String, Object[], String, Locale)} returns {@code defaultMessage}
+     * (never null) when the key is missing, so no null-check is needed.
+     */
+    private String messageFor(String key, String defaultMessage, Locale locale) {
+        return messageSource.getMessage(key, null, defaultMessage, locale);
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ResponseBody<Object>> handleException(
+            Exception exception, WebRequest webRequest, Locale locale) {
+        log.error("Unhandled exception on {}", webRequest.getDescription(false), exception);
+        return ResponseUtils.toResponseEntity(ResponseUtils.fail(
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                messageFor(MessageKeys.ERROR_UNEXPECTED, "An unexpected error occurred.", locale),
+                null));
+    }
+
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ResponseBody<Object>> handleAuthenticationException(
+            Exception exception, WebRequest webRequest, Locale locale) {
+        log.warn("Authentication failed on {}: {}", webRequest.getDescription(false), exception.getMessage());
+        return ResponseUtils.toResponseEntity(ResponseUtils.fail(
+                HttpStatus.UNAUTHORIZED,
+                messageFor(MessageKeys.ERROR_UNAUTHORIZED, "Authentication failed.", locale),
+                null));
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ResponseBody<Object>> handleAccessDeniedException(
+            Exception exception, WebRequest webRequest, Locale locale) {
+        log.warn("Access denied on {}: {}", webRequest.getDescription(false), exception.getMessage());
+        return ResponseUtils.toResponseEntity(ResponseUtils.fail(
+                HttpStatus.FORBIDDEN,
+                messageFor(
+                        MessageKeys.ERROR_FORBIDDEN,
+                        "Access denied: you don't have permission to access this resource.",
+                        locale),
+                null));
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ResponseBody<Object>> handleValidationException(
+            MethodArgumentNotValidException exception, WebRequest webRequest, Locale locale) {
+        List<String> errors = exception.getAllErrors().stream()
+                .map(Object::toString)
+                .toList();
+        log.warn("Validation failed on {}: {}", webRequest.getDescription(false), errors);
+        return ResponseUtils.toResponseEntity(ResponseUtils.fail(
+                HttpStatus.BAD_REQUEST,
+                messageFor(MessageKeys.ERROR_VALIDATION, "Validation Error", locale),
+                errors));
+    }
+}
