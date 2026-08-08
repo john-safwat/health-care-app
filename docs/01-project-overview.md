@@ -21,7 +21,9 @@ common/                 cross-cutting code shared by every feature
 
 Note: the `common/respose/` package directory is misspelled (should be `common/response/`). The typo is preserved in this conversion — renaming it touches every call site in the codebase and is tracked as a follow-up, not bundled here.
 
-No feature packages (`patient`, `appointment`, `doctor`, `auth`, …) exist yet — this is a pre-feature scaffold.
+`common/security/` holds the JWT authentication plumbing (`JWTService`, `JWTAuthFilter`, `AppAuthenticationProvider`, `SecurityConstants`); `common/config/SecurityConfig.java` wires it into the `SecurityFilterChain`. See [04-security.md](04-security.md) for the full picture.
+
+The first feature package, `features/auth/` (`AppUser` entity, `UserRoles` enum, `AuthRepository`), has landed — it is consumed by `common/security/` for authentication, but has no controller/service of its own yet (no register/login/refresh endpoints). `patient`, `appointment`, `doctor`, `medical_record`, … remain unbuilt.
 
 ## Cross-cutting infrastructure
 
