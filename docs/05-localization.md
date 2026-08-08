@@ -27,7 +27,7 @@ Spring MVC's `DispatcherServlet` calls this resolver at the start of every reque
 
 Each call passes the historical English string as the `defaultMessage` argument (`messageSource.getMessage(key, args, defaultMessage, locale)`), so a missing/malformed key degrades to that text instead of throwing `NoSuchMessageException` and turning a handled error into a second unhandled one.
 
-`ResponseUtils` itself is unchanged and stays generic — its `message` field is a plain `String`; producing a localized value is the caller's responsibility. Future controllers that call `ResponseUtils.success(...)` with a business message should resolve it the same way (`messageSource.getMessage(...)` with a `Locale` parameter), not rely on the class's hardcoded default parameter.
+`BaseResponseBody` itself is unchanged and stays generic — its `message` field is a plain `String`; producing a localized value is the caller's responsibility. Future controllers that call `BaseResponseBody.success(...)` with a business message should resolve it the same way (`messageSource.getMessage(...)` with a `Locale` parameter), not rely on the method's hardcoded default parameter.
 
 ## Bean Validation messages (`@NotBlank`, etc.)
 

@@ -1,5 +1,6 @@
 # Walkthroughs Index
 
+- [2026-08-08 — Merge `ResponseUtils` into `BaseResponseBody`; dedupe builder boilerplate](2026-08-08_merge-responseutils-into-baseresponsebody.md) — the three static factories move onto `BaseResponseBody` itself, `ResponseUtils.java` is deleted, and `Success.Builder`/`Fail.Builder` now share their `code`/`status`/`message` fields via one base builder class.
 - [2026-08-08 — Hand-written builders on `ResponseBody.Success` / `.Fail`](2026-08-08_response-body-builders.md) — additive `Builder<T>` static inner classes alongside the existing `ResponseUtils` static factories; no call sites change.
 - [2026-08-08 — Convert all Kotlin sources to Java; remove Kotlin toolchain](2026-08-08_kotlin-to-java-conversion.md) — every `.kt` file rewritten or deleted, `kotlin-maven-plugin` removed from `pom.xml`, the duplicate `maven-compiler-plugin` execution that was silently dropping Lombok is fixed.
 - [2026-08-08 — JPA auditing `BaseEntity` + retire `TranslationResolver`](2026-08-08_jpa-auditing-base-entity.md) — `@MappedSuperclass` carrying `createdAt`/`updatedAt`/`createdBy`/`updatedBy` onto every future entity; `TranslationResolver` and its test retired.

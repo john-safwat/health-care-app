@@ -11,7 +11,7 @@ common/                 cross-cutting code shared by every feature
 ├── audit/              Spring Data JPA auditing — AuditorAwareImpl (createdBy/updatedBy)
 ├── base/               abstract @MappedSuperclass — BaseEntity (createdAt/updatedAt/createdBy/updatedBy)
 ├── exception_handler/  global @RestControllerAdvice — HealthCareExceptionHandler
-├── respose/            response envelope — ResponseBody (sealed Success/Fail records) + ResponseUtils (static factories)
+├── respose/            response envelope — BaseResponseBody (sealed Success/Fail records + static factories + builders)
 ├── i18n/               locale + message-key constants — SupportedLocales, MessageKeys
 ├── config/             @Configuration classes — LocalizationConfig (LocaleResolver bean)
 └── exception/          (not yet created — custom domain exceptions)

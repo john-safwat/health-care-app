@@ -1,8 +1,7 @@
 package com.elevate.health_care.common.exception_handler;
 
 import com.elevate.health_care.common.i18n.MessageKeys;
-import com.elevate.health_care.common.respose.ResponseBody;
-import com.elevate.health_care.common.respose.ResponseUtils;
+import com.elevate.health_care.common.respose.BaseResponseBody;
 import java.util.List;
 import java.util.Locale;
 import lombok.RequiredArgsConstructor;
@@ -18,7 +17,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 
 /**
- * Global error handler that maps thrown exceptions to a {@link ResponseBody.Fail}
+ * Global error handler that maps thrown exceptions to a {@link BaseResponseBody.Fail}
  * envelope. Every handler logs the request path (server-side only, never in the
  * response body) and returns a generic client-facing message; raw exception
  * messages and stack traces never reach the client (see {@code CLAUDE.md} §10 / §11).
@@ -45,30 +44,30 @@ public class HealthCareExceptionHandler {
     }
 
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<ResponseBody<Object>> handleException(
+    public ResponseEntity<BaseResponseBody<Object>> handleException(
             Exception exception, WebRequest webRequest, Locale locale) {
         log.error("Unhandled exception on {}", webRequest.getDescription(false), exception);
-        return ResponseUtils.toResponseEntity(ResponseUtils.fail(
+        return BaseResponseBody.toResponseEntity(BaseResponseBody.fail(
                 HttpStatus.INTERNAL_SERVER_ERROR,
                 messageFor(MessageKeys.ERROR_UNEXPECTED, "An unexpected error occurred.", locale),
                 null));
     }
 
     @ExceptionHandler(AuthenticationException.class)
-    public ResponseEntity<ResponseBody<Object>> handleAuthenticationException(
+    public ResponseEntity<BaseResponseBody<Object>> handleAuthenticationException(
             Exception exception, WebRequest webRequest, Locale locale) {
         log.warn("Authentication failed on {}: {}", webRequest.getDescription(false), exception.getMessage());
-        return ResponseUtils.toResponseEntity(ResponseUtils.fail(
+        return BaseResponseBody.toResponseEntity(BaseResponseBody.fail(
                 HttpStatus.UNAUTHORIZED,
                 messageFor(MessageKeys.ERROR_UNAUTHORIZED, "Authentication failed.", locale),
                 null));
     }
 
     @ExceptionHandler(AccessDeniedException.class)
-    public ResponseEntity<ResponseBody<Object>> handleAccessDeniedException(
+    public ResponseEntity<BaseResponseBody<Object>> handleAccessDeniedException(
             Exception exception, WebRequest webRequest, Locale locale) {
         log.warn("Access denied on {}: {}", webRequest.getDescription(false), exception.getMessage());
-        return ResponseUtils.toResponseEntity(ResponseUtils.fail(
+        return BaseResponseBody.toResponseEntity(BaseResponseBody.fail(
                 HttpStatus.FORBIDDEN,
                 messageFor(
                         MessageKeys.ERROR_FORBIDDEN,
@@ -78,13 +77,13 @@ public class HealthCareExceptionHandler {
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ResponseBody<Object>> handleValidationException(
+    public ResponseEntity<BaseResponseBody<Object>> handleValidationException(
             MethodArgumentNotValidException exception, WebRequest webRequest, Locale locale) {
         List<String> errors = exception.getAllErrors().stream()
                 .map(Object::toString)
                 .toList();
         log.warn("Validation failed on {}: {}", webRequest.getDescription(false), errors);
-        return ResponseUtils.toResponseEntity(ResponseUtils.fail(
+        return BaseResponseBody.toResponseEntity(BaseResponseBody.fail(
                 HttpStatus.BAD_REQUEST,
                 messageFor(MessageKeys.ERROR_VALIDATION, "Validation Error", locale),
                 errors));

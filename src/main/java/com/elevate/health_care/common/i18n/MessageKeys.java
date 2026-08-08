@@ -12,6 +12,7 @@ public final class MessageKeys {
     public static final String ERROR_UNAUTHORIZED = "error.unauthorized";
     public static final String ERROR_FORBIDDEN = "error.forbidden";
     public static final String ERROR_VALIDATION = "error.validation";
+    public static final String HOME_HELLO = "home.hello";
 
     private MessageKeys() {
         // not instantiable
