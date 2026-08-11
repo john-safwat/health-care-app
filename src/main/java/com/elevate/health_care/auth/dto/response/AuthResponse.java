@@ -1,4 +1,4 @@
-package com.elevate.health_care.auth.dto;
+package com.elevate.health_care.auth.dto.response;
 
 /**
  * Token pair returned by signup/login/refresh. {@code expiresIn} is the access

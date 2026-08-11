@@ -23,7 +23,7 @@ Both resolve the message through the same `MessageSource`/`Accept-Language` path
 
 All `/v1/auth/*` endpoints are public (`SecurityConstants.publicApis()`). Every other endpoint requires a `Bearer` access token.
 
-**Token payloads.** Access tokens carry `id`, `name` (the username/email), `email`, and `roles` claims. Refresh tokens carry only `id`. Both are HMAC-signed (`jwt.secret`), with lifetimes configured by `jwt.token.expiry.time` (access, default 1h) and `jwt.refresh.token.expiry.time` (refresh, default 7d).
+**Token payloads.** Every token carries a `type` claim distinguishing it as `access` or `refresh`. Access tokens carry `id`, `name` (the username/email), `email`, `roles`, and `type=access`; refresh tokens carry only `id` and `type=refresh`. Both are HMAC-signed (`jwt.secret`), with lifetimes configured by `jwt.token.expiry.time` (access, default 1h) and `jwt.refresh.token.expiry.time` (refresh, default 7d). The `type` claim is enforced: `POST /v1/auth/refresh` rejects any token that is not `type=refresh`, so a valid access token can never be rotated through the refresh endpoint.
 
 **Self-signup is `PATIENT` only** — the `SignupRequest` has no `role` field and the service always creates a `PATIENT` account. `DOCTOR` / `CLINIC_ADMIN` / `ADMIN` accounts are provisioned through an admin-managed flow (not yet built), never self-assigned.
 
@@ -87,7 +87,7 @@ Errors: `400` (validation), `401` (unknown email or wrong password — generic "
 
 ## POST /api/v1/auth/refresh — rotate tokens
 
-Public (the refresh token itself is the credential). Validates the refresh token, reloads the user, and returns a fresh access + refresh pair (stateless rotation — no server-side token store).
+Public (the refresh token itself is the credential). Validates the refresh token — including that it is `type=refresh` (an access token is rejected with `401`) — reloads the user, and returns a fresh access + refresh pair (stateless rotation — no server-side token store).
 
 Request:
 

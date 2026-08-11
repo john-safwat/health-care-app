@@ -1,8 +1,8 @@
 package com.elevate.health_care.auth.mapper;
 
-import com.elevate.health_care.auth.AppUser;
-import com.elevate.health_care.auth.dto.AuthResponse;
-import com.elevate.health_care.auth.dto.AuthUserResponse;
+import com.elevate.health_care.auth.entity.AppUser;
+import com.elevate.health_care.auth.dto.response.AuthResponse;
+import com.elevate.health_care.auth.dto.response.AuthUserResponse;
 import org.springframework.stereotype.Component;
 
 @Component

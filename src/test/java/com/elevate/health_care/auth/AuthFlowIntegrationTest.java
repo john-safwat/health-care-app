@@ -83,6 +83,42 @@ class AuthFlowIntegrationTest {
     }
 
     @Test
+    void signup_twoBlankPhones_bothSucceed() throws Exception {
+        // A blank (missing / empty / whitespace-only) phone normalizes to null in the
+        // service, so two signups without a phone must both succeed — they must NOT
+        // collide on the UNIQUE phone column (which would surface a false 409).
+        mockMvc.perform(post("/v1/auth/signup")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"No Phone A","email":"nophone-a@example.com","password":"StrongPass123!"}
+                                """))
+                .andExpect(status().isCreated());
+        mockMvc.perform(post("/v1/auth/signup")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"No Phone B","email":"nophone-b@example.com","password":"StrongPass123!","phone":"   "}
+                                """))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void signup_blankPhone_doesNotConflictWithRealPhone() throws Exception {
+        // A blank phone must also not be mistaken for an already-registered real phone.
+        mockMvc.perform(post("/v1/auth/signup")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Has Phone","email":"hasphone@example.com","password":"StrongPass123!","phone":"01000000099"}
+                                """))
+                .andExpect(status().isCreated());
+        mockMvc.perform(post("/v1/auth/signup")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"No Phone","email":"nophone-c@example.com","password":"StrongPass123!","phone":""}
+                                """))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
     void login_validCredentials_returns200WithTokens() throws Exception {
         signup("login@example.com", "01000000002");
         mockMvc.perform(post("/v1/auth/login")

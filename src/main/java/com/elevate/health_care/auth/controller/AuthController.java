@@ -1,9 +1,10 @@
-package com.elevate.health_care.auth;
+package com.elevate.health_care.auth.controller;
 
-import com.elevate.health_care.auth.dto.AuthResponse;
-import com.elevate.health_care.auth.dto.LoginRequest;
-import com.elevate.health_care.auth.dto.RefreshTokenRequest;
-import com.elevate.health_care.auth.dto.SignupRequest;
+import com.elevate.health_care.auth.dto.request.LoginRequest;
+import com.elevate.health_care.auth.dto.request.RefreshTokenRequest;
+import com.elevate.health_care.auth.dto.request.SignupRequest;
+import com.elevate.health_care.auth.dto.response.AuthResponse;
+import com.elevate.health_care.auth.service.AuthService;
 import com.elevate.health_care.common.i18n.MessageKeys;
 import com.elevate.health_care.common.respose.BaseResponseBody;
 import io.swagger.v3.oas.annotations.Operation;

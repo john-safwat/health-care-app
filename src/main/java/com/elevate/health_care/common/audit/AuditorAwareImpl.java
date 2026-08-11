@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component;
  * writes such as self-signup, where no principal exists yet.
  *
  * <p>The principal is read through Spring Security's {@link UserDetails} contract
- * rather than the concrete {@code auth.AppUser} type, keeping {@code common/}
+ * rather than the concrete {@code auth.entity.AppUser} type, keeping {@code common/}
  * free of feature-package imports ({@code CLAUDE.md} §1).
  */
 @Component("auditorAwareImpl")

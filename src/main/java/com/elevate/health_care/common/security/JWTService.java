@@ -1,6 +1,6 @@
 package com.elevate.health_care.common.security;
 
-import com.elevate.health_care.auth.AppUser;
+import com.elevate.health_care.auth.entity.AppUser;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
@@ -19,6 +19,9 @@ import java.util.function.Function;
 @RequiredArgsConstructor
 public class JWTService {
 
+    private static final String TOKEN_TYPE_ACCESS = "access";
+    private static final String TOKEN_TYPE_REFRESH = "refresh";
+
     @Value("${jwt.secret}")
     private String jwtSecret;
 
@@ -31,6 +34,7 @@ public class JWTService {
     public String generateRefreshToken(String uid) {
         var claims = new HashMap<String, Object>();
         claims.put("id", uid);
+        claims.put("type", TOKEN_TYPE_REFRESH);
         return buildToken(claims, Long.parseLong(jwtExpireRefreshToken));
     }
 
@@ -41,6 +45,7 @@ public class JWTService {
         claims.put("name", user.getUsername());
         claims.put("email", user.getEmail());
         claims.put("roles", user.getRoles());
+        claims.put("type", TOKEN_TYPE_ACCESS);
 
         return buildToken(claims, Long.parseLong(jwtExpireToken));
 
@@ -66,6 +71,14 @@ public class JWTService {
 
     public String extractEmail(String token) {
         return extractClaim(token, claims -> claims.get("email", String.class));
+    }
+
+    /**
+     * True only for tokens issued as refresh tokens ({@code type == "refresh"}).
+     * Guards the refresh rotation flow against access tokens being replayed there.
+     */
+    public boolean isRefreshToken(String token) {
+        return TOKEN_TYPE_REFRESH.equals(extractClaim(token, claims -> claims.get("type", String.class)));
     }
 
     public long accessTokenExpiryMillis() {

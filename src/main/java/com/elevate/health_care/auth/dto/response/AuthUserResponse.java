@@ -1,6 +1,6 @@
-package com.elevate.health_care.auth.dto;
+package com.elevate.health_care.auth.dto.response;
 
-import com.elevate.health_care.auth.UserRoles;
+import com.elevate.health_care.auth.enums.UserRoles;
 import java.util.Set;
 import java.util.UUID;
 

@@ -2,7 +2,7 @@
 
 ## Supported locales
 
-English (`en`, default) and Arabic (`ar`) — defined in [`common/i18n/SupportedLocales.java`](../src/main/java/com/elevate/health_care/common/i18n/SupportedLocales.java) (`SupportedLocales.ALL` / `SupportedLocales.DEFAULT`). This is the single source of truth: the `LocaleResolver` bean, this doc, and tests all reference it. To add a locale:
+Arabic (`ar`, default) and English (`en`) — defined in [`common/i18n/SupportedLocales.java`](../src/main/java/com/elevate/health_care/common/i18n/SupportedLocales.java) (`SupportedLocales.ALL` / `SupportedLocales.DEFAULT`). This is the single source of truth: the `LocaleResolver` bean, this doc, and tests all reference it. To add a locale:
 
 1. Add the `Locale` to `SupportedLocales.ALL`.
 2. Add `src/main/resources/i18n/messages_<lang>.properties` with (at least) the keys listed below.
@@ -10,7 +10,7 @@ English (`en`, default) and Arabic (`ar`) — defined in [`common/i18n/Supported
 
 ## Locale resolution
 
-Resolved from the `Accept-Language` request header only (no query param, no stored user preference yet — see Known limitations). [`common/config/LocalizationConfig.java`](../src/main/java/com/elevate/health_care/common/config/LocalizationConfig.java) registers an `AcceptHeaderLocaleResolver` bean restricted to `SupportedLocales.ALL`, defaulting to `SupportedLocales.DEFAULT` (`en`) when the header is missing or requests an unsupported language (e.g. `fr`). A custom bean is required here — Boot's `spring.mvc.locale` property can only set the default locale, not restrict which locales are accepted — but message-bundle lookup itself (`spring.messages.*` in `application.properties`) is left to Boot's `MessageSourceAutoConfiguration`, not a hand-rolled `MessageSource` bean (CLAUDE.md §14).
+Resolved from the `Accept-Language` request header only (no query param, no stored user preference yet — see Known limitations). [`common/config/LocalizationConfig.java`](../src/main/java/com/elevate/health_care/common/config/LocalizationConfig.java) registers an `AcceptHeaderLocaleResolver` bean restricted to `SupportedLocales.ALL`, defaulting to `SupportedLocales.DEFAULT` (`ar`) when the header is missing or requests an unsupported language (e.g. `fr`). A custom bean is required here — Boot's `spring.mvc.locale` property can only set the default locale, not restrict which locales are accepted — but message-bundle lookup itself (`spring.messages.*` in `application.properties`) is left to Boot's `MessageSourceAutoConfiguration`, not a hand-rolled `MessageSource` bean (CLAUDE.md §14).
 
 Spring MVC's `DispatcherServlet` calls this resolver at the start of every request and populates `LocaleContextHolder`/the request's `Locale`, so any `@ExceptionHandler` or `@RequestMapping` method can simply declare a `Locale` parameter (Spring resolves it automatically — see `HealthCareExceptionHandler`) instead of reading the header manually.
 
@@ -47,7 +47,7 @@ jakarta.validation.constraints.NotBlank.message=هذا الحقل مطلوب و�
 No feature package exists yet that owns translatable content (e.g. a doctor specialty name, a clinic name). When one does, use **locale-suffixed columns directly on the entity** — not a separate per-locale child table — since exactly two locales (`SupportedLocales.ALL` — `en`, `ar`) are supported and a join per translated field would be unjustified overhead for that fixed, small set:
 
 - One column per translatable field per supported locale, on the same table as the entity: `name_en`, `name_ar` (and `description_en`, `description_ar`, …), added in the migration that creates the table.
-- The default-locale column (`name_en`, matching `SupportedLocales.DEFAULT`) is `NOT NULL`; other locale columns may be nullable until translated — a partially-translated row still has a usable value to fall back to, same as an unoverridden message-bundle key (§ above).
+- The default-locale column (`name_ar`, matching `SupportedLocales.DEFAULT`) is `NOT NULL`; other locale columns may be nullable until translated — a partially-translated row still has a usable value to fall back to, same as an unoverridden message-bundle key (§ above).
 - No join, no `@EntityGraph`/`JOIN FETCH`, no child entity — the translated text loads with the aggregate root in a single query like any other column.
 - The mapper builds a small `locale → value` map from the suffixed fields at request time and resolves it through a tiny lookup helper, so the fallback rule (missing locale → `SupportedLocales.DEFAULT`) stays identical across the app regardless of where the translated value came from. A shared `TranslationResolver` helper was originally extracted for this; it has since been retired (no feature has owned translatable domain data yet) and the lookup below is inline-by-design — re-introduce a shared helper only when a second feature needs the same logic:
 

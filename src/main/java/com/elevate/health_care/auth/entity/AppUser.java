@@ -1,5 +1,6 @@
-package com.elevate.health_care.auth;
+package com.elevate.health_care.auth.entity;
 
+import com.elevate.health_care.auth.enums.UserRoles;
 import com.elevate.health_care.common.base.BaseEntity;
 import jakarta.persistence.*;
 import lombok.Getter;
@@ -46,7 +47,11 @@ public class AppUser extends BaseEntity implements UserDetails {
     @NonNull
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
-        return roles.stream().map(role -> new SimpleGrantedAuthority(role.name())).collect(Collectors.toList());
+        // ROLE_-prefixed so method-level hasRole('DOCTOR') / hasRole('PATIENT') checks
+        // (CLAUDE.md §11) match — Spring Security's hasRole() prepends the ROLE_ prefix.
+        return roles.stream()
+                .map(role -> new SimpleGrantedAuthority("ROLE_" + role.name()))
+                .collect(Collectors.toList());
     }
 
     @Override

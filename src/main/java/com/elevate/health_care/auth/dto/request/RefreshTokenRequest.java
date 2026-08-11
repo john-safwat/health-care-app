@@ -1,4 +1,4 @@
-package com.elevate.health_care.auth.dto;
+package com.elevate.health_care.auth.dto.request;
 
 import jakarta.validation.constraints.NotBlank;
 

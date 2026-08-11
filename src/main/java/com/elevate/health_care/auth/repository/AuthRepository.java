@@ -1,6 +1,6 @@
 package com.elevate.health_care.auth.repository;
 
-import com.elevate.health_care.auth.AppUser;
+import com.elevate.health_care.auth.entity.AppUser;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
