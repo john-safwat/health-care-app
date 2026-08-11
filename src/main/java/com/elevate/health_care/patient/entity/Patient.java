@@ -2,8 +2,8 @@ package com.elevate.health_care.patient.entity;
 
 import com.elevate.health_care.auth.entity.AppUser;
 import com.elevate.health_care.common.base.BaseEntity;
+import com.elevate.health_care.common.enums.Gender;
 import com.elevate.health_care.patient.crypto.MedicalHistoryAttributeConverter;
-import com.elevate.health_care.patient.enums.Gender;
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;

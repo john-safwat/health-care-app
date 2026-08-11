@@ -1,6 +1,6 @@
 package com.elevate.health_care.patient.dto.response;
 
-import com.elevate.health_care.patient.enums.Gender;
+import com.elevate.health_care.common.enums.Gender;
 import java.time.LocalDate;
 import java.util.UUID;
 

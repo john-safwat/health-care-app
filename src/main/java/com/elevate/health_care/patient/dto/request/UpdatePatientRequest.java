@@ -1,6 +1,6 @@
 package com.elevate.health_care.patient.dto.request;
 
-import com.elevate.health_care.patient.enums.Gender;
+import com.elevate.health_care.common.enums.Gender;
 import jakarta.validation.constraints.Past;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
