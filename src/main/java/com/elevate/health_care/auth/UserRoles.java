@@ -1,4 +1,4 @@
-package com.elevate.health_care.features.auth.enitity;
+package com.elevate.health_care.auth;
 
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;

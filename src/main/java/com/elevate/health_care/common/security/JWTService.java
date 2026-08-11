@@ -1,6 +1,6 @@
 package com.elevate.health_care.common.security;
 
-import com.elevate.health_care.features.auth.enitity.AppUser;
+import com.elevate.health_care.auth.AppUser;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;

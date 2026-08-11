@@ -23,7 +23,7 @@ Note: the `common/respose/` package directory is misspelled (should be `common/r
 
 `common/security/` holds the JWT authentication plumbing (`JWTService`, `JWTAuthFilter`, `AppAuthenticationProvider`, `SecurityConstants`); `common/config/SecurityConfig.java` wires it into the `SecurityFilterChain`. See [04-security.md](04-security.md) for the full picture.
 
-The first feature package, `features/auth/` (`AppUser` entity, `UserRoles` enum, `AuthRepository`), has landed — it is consumed by `common/security/` for authentication, but has no controller/service of its own yet (no register/login/refresh endpoints). `patient`, `appointment`, `doctor`, `medical_record`, … remain unbuilt.
+The first feature package, `auth/` (`AppUser` entity, `UserRoles` enum, `AuthRepository`), has landed — it is consumed by `common/security/` for authentication, but has no controller/service of its own yet (no register/login/refresh endpoints). `patient`, `appointment`, `doctor`, `medical_record`, … remain unbuilt. (Moved out of the earlier `features/auth/` layout in the 2026-08-11 refactor — see [walkthroughs/2026-08-11_auth-feature-refactor.md](walkthroughs/2026-08-11_auth-feature-refactor.md).)
 
 ## Cross-cutting infrastructure
 

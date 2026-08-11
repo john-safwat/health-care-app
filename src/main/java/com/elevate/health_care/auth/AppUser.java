@@ -1,4 +1,4 @@
-package com.elevate.health_care.features.auth.enitity;
+package com.elevate.health_care.auth;
 
 import com.elevate.health_care.common.base.BaseEntity;
 import jakarta.persistence.*;

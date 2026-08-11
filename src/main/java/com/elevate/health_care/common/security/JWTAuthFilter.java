@@ -1,6 +1,6 @@
 package com.elevate.health_care.common.security;
 
-import com.elevate.health_care.features.auth.repository.AuthRepository;
+import com.elevate.health_care.auth.repository.AuthRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
