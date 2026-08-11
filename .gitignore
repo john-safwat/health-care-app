@@ -2,6 +2,8 @@ HELP.md
 target/
 .env
 !.env.example
+application-local.properties
+application-local.yml
 .mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/
