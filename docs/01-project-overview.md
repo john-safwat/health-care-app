@@ -21,7 +21,7 @@ common/                 cross-cutting code shared by every feature
 
 Note: the `common/respose/` package directory is misspelled (should be `common/response/`). The typo is preserved in this conversion — renaming it touches every call site in the codebase and is tracked as a follow-up, not bundled here.
 
-`common/security/` holds the JWT authentication plumbing (`JWTService`, `JWTAuthFilter`, `AppAuthenticationProvider`, `SecurityConstants`); `common/config/SecurityConfig.java` wires it into the `SecurityFilterChain`. See [04-security.md](04-security.md) for the full picture.
+`common/security/` holds the JWT authentication plumbing (`JWTService`, `JWTAuthFilter`, `AppAuthenticationProvider`, `SecurityConstants`) and the filter-level error writers (`RestAuthenticationEntryPoint` → 401, `RestAccessDeniedHandler` → 403); `common/config/SecurityConfig.java` wires it all into the `SecurityFilterChain`. See [04-security.md](04-security.md) for the full picture.
 
 The first feature package, `auth/` (`AppUser` entity, `UserRoles` enum, `AuthRepository`, plus `AuthController` / `AuthService` / `AuthServiceImpl` / `AuthMapper` and the `dto/` records) has landed and now exposes register/login/refresh endpoints — see [03-api-reference.md](03-api-reference.md). `patient`, `appointment`, `doctor`, `medical_record`, … remain unbuilt. (Moved out of the earlier `features/auth/` layout in the 2026-08-11 refactor — see [walkthroughs/2026-08-11_auth-feature-refactor.md](walkthroughs/2026-08-11_auth-feature-refactor.md).)
 

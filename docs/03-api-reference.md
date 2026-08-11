@@ -12,6 +12,13 @@ Every endpoint — success or failure — returns the `BaseResponseBody` envelop
 
 Messages are localized from the request's `Accept-Language` header (English default, Arabic supported — see [05-localization.md](05-localization.md)). Status codes follow `CLAUDE.md` §8.
 
+**Protected-endpoint auth failures** also use the failure envelope, even though they never reach a controller:
+
+- `401` — no credentials, or an invalid/expired bearer token. Written by `common/security/RestAuthenticationEntryPoint` (filter-level rejection) or by `HealthCareExceptionHandler`'s `JwtException` handler (token-parsing errors surfaced from `JWTAuthFilter`).
+- `403` — authenticated but not authorized (once role rules exist). Written by `common/security/RestAccessDeniedHandler`.
+
+Both resolve the message through the same `MessageSource`/`Accept-Language` path, so the shape is identical to the examples above (e.g. `{ "code": 401, "status": "401 UNAUTHORIZED", "message": "Authentication failed." }`).
+
 ## Authentication
 
 All `/v1/auth/*` endpoints are public (`SecurityConstants.publicApis()`). Every other endpoint requires a `Bearer` access token.

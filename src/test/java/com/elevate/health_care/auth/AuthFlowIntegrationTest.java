@@ -8,12 +8,19 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import com.elevate.health_care.common.security.RestAccessDeniedHandler;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -119,6 +126,41 @@ class AuthFlowIntegrationTest {
                                 {"refreshToken":"not-a-real-token"}
                                 """))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void protectedEndpoint_withoutToken_returns401Envelope() throws Exception {
+        mockMvc.perform(get("/v1/patients"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(401))
+                .andExpect(jsonPath("$.message").isNotEmpty());
+    }
+
+    @Test
+    void protectedEndpoint_withGarbageToken_returns401Envelope() throws Exception {
+        mockMvc.perform(get("/v1/patients")
+                        .header("Authorization", "Bearer not-a-real-token"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(401))
+                .andExpect(jsonPath("$.message").isNotEmpty());
+    }
+
+    @Autowired
+    RestAccessDeniedHandler restAccessDeniedHandler;
+
+    @Test
+    void accessDeniedHandler_writes403Envelope() throws Exception {
+        var request = new MockHttpServletRequest();
+        request.setMethod("GET");
+        request.setRequestURI("/v1/patients");
+        var response = new MockHttpServletResponse();
+
+        restAccessDeniedHandler.handle(request, response, new AccessDeniedException("denied"));
+
+        assertThat(response.getStatus()).isEqualTo(403);
+        JsonNode json = objectMapper.readTree(response.getContentAsString());
+        assertThat(json.path("code").asInt()).isEqualTo(403);
+        assertThat(json.path("message").asText()).isNotBlank();
     }
 
     private String signupAndGetRefreshToken(String email, String phone) throws Exception {

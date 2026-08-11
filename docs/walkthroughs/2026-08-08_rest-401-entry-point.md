@@ -1,6 +1,8 @@
 # 2026-08-08 — REST 401 entry point + minimal `SecurityFilterChain`
 
 > **Correction (2026-08-08, later the same day):** `RestAuthenticationEntryPoint.java` as described below was never committed and does not exist in the repository. The `SecurityConfig.java` that actually landed is the one described in [2026-08-08_jwt-auth-wiring.md](2026-08-08_jwt-auth-wiring.md): it requires authentication (`.anyRequest().authenticated()`) with `JWTAuthFilter` wired in, has no `httpBasic()`, and has no custom `AuthenticationEntryPoint`. The gap this walkthrough set out to close (filter-level 401s bypassing the project's JSON envelope) is **still open** — see `docs/04-security.md` "Filter-level 401" and "Known gaps". The rest of this document is kept as a historical record of the design intent, not as a description of current behavior.
+>
+> **Resolution (2026-08-11):** the gap described above is now closed. `common/security/RestAuthenticationEntryPoint.java` and a matching `common/security/RestAccessDeniedHandler.java` exist and are wired into `SecurityConfig` via `.exceptionHandling(...)`; unauthenticated requests to protected endpoints return the `401` envelope and authenticated-but-forbidden requests return the `403` envelope. See [2026-08-11_unified-401-403-envelope.md](2026-08-11_unified-401-403-envelope.md).
 
 ## Summary
 
