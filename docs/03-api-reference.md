@@ -171,7 +171,7 @@ Errors: `400` (validation), `401` (missing/invalid bearer token), `404` (no prof
 
 ## Doctor & specialty
 
-The `doctor` feature manages doctor profiles, weekly availability and the public search/browse directory. Self-management endpoints (`/v1/doctors/me*`) require a **`DOCTOR`-role** account; search/browse and specialties are **public-read to any authenticated user**.
+The `doctor` feature manages doctor profiles, weekly availability and the public search/browse directory. Self-management endpoints (`/v1/doctors/me*`) require a **`DOCTOR`-role** account; search/browse is **public-read to any authenticated user**. Specialties are read by any authenticated user but **written only by an `ADMIN`** (the first `ADMIN`-gated endpoints).
 
 > **DOCTOR accounts are not self-service** — self-signup creates `PATIENT` only (see `auth` above). A `DOCTOR` account must already exist (admin-provisioning flow not yet built) before the self-management endpoints can be used; the search/browse endpoints work with any account, including a `PATIENT`.
 
@@ -332,7 +332,7 @@ Errors: `401`, `404` (unknown doctor id).
 
 ### GET /api/v1/specialties — list medical specialties
 
-Protected (any authenticated user). Read-only reference data used to build the doctor-search specialty filter. Returns the seeded specialties sorted by name:
+Protected (any authenticated user). Read-only reference data used to build the doctor-search specialty filter. Returns the specialties sorted by name:
 
 ```json
 {
@@ -344,6 +344,47 @@ Protected (any authenticated user). Read-only reference data used to build the d
 ```
 
 Errors: `401`.
+
+### POST /api/v1/specialties — create a specialty
+
+Protected (**`ADMIN` role required**). Creates a specialty. The name is trimmed; matching is **case-sensitive** (a distinct case is a distinct name), mirroring the `UNIQUE` constraint on `specialty.name`.
+
+Request:
+
+```json
+{ "name": "Radiology" }
+```
+
+- `name` — required, non-blank, max 255 chars.
+
+Response `201 Created` with a `Location` header (`/v1/specialties/{id}`) and the created row in the envelope `data`:
+
+```json
+{
+  "code": 201,
+  "status": "201 CREATED",
+  "message": "Specialty created successfully.",
+  "data": { "id": "…", "name": "Radiology" }
+}
+```
+
+Errors: `400` (validation), `401` (missing/invalid bearer token), `403` (not an `ADMIN`), `409` (name already exists).
+
+### PUT /api/v1/specialties/{id} — rename a specialty
+
+Protected (**`ADMIN` role required**). Full-replace of the name (`{id}` unchanged). Same uniqueness rule as `POST` — renaming onto an existing name is a `409`.
+
+Response `200 OK` — same `data` shape as `POST`, with `message` "Specialty updated successfully."
+
+Errors: `400` (validation), `401`, `403`, `404` (unknown id), `409` (another specialty already has the name).
+
+### DELETE /api/v1/specialties/{id} — delete a specialty
+
+Protected (**`ADMIN` role required**). Deletes the specialty. While any doctor still references it (FK from `doctor_specialty`), the delete is rejected with `409`.
+
+Response `204 No Content` (no body).
+
+Errors: `401`, `403`, `404` (unknown id), `409` (still referenced by a doctor).
 
 ---
 

@@ -66,7 +66,7 @@ Backs `Patient` (`@Entity @Table(name = "patient")`, extends `BaseEntity` for au
 
 ### `specialty` — `doctor.entity.Specialty` (created by `V3`)
 
-Seeded reference data (10 specialties with deterministic ids in `V3`) that doctors link to and patients filter search by. Not auto-created per feature — a fixed master-data table.
+Seeded in `V3` with 10 specialties (deterministic ids) that doctors link to and patients filter search by. No longer a frozen master-data table: specialties are managed at runtime through the `ADMIN`-only write endpoints (`POST/PUT/DELETE /v1/specialties`), and a specialty referenced by at least one doctor (`doctor_specialty`) cannot be deleted (`409`).
 
 | Column | Type | Notes |
 |--------|------|-------|

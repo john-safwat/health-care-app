@@ -42,7 +42,10 @@ Each call passes the historical English string as the `defaultMessage` argument 
 | `doctor.availability.fetched` / `doctor.availability.updated` | Availability schedule retrieved/updated successfully. |
 | `doctor.found` / `doctor.search.results` | Doctor retrieved successfully. / Search results returned successfully. |
 | `specialty.list.fetched` | Specialties retrieved successfully. |
+| `specialty.created` / `specialty.updated` | Specialty created/updated successfully. |
 | `error.doctorNotFound` / `error.specialtyNotFound` | Doctor profile not found. / Specialty not found. |
+| `error.specialtyAlreadyExists` | A specialty with this name already exists. |
+| `error.specialtyInUse` | Specialty is in use by one or more doctors and cannot be deleted. |
 | `doctor.availability.invalidRange` | startTime must be before endTime. |
 
 The convention: `error.*` for exception messages, a feature-prefixed noun for business success messages, and a feature-prefixed descriptive key for domain-specific validation messages (see below).
