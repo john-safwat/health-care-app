@@ -16,7 +16,7 @@ The database is Postgres; all timestamp columns are `timestamptz` (`CLAUDE.md` �
 
 ### `user` — `auth.AppUser`
 
-Backs `AppUser` (`@Entity @Table(name = "user")`, extends `BaseEntity` for auditing).
+Backs `AppUser` (`@Entity @Table(name = "\"user\"")`, extends `BaseEntity` for auditing).
 
 | Column | Type | Notes |
 |--------|------|-------|
@@ -30,7 +30,7 @@ Backs `AppUser` (`@Entity @Table(name = "user")`, extends `BaseEntity` for audit
 | `updated_at` | `timestamptz` | NOT NULL, auditing (`BaseEntity`) |
 | `updated_by` | `varchar(255)` | auditing (`BaseEntity`) |
 
-> **`"user"` is a PostgreSQL reserved word** and must always be quoted in SQL. Hibernate's auto-DDL emits it unquoted (`create table user …`), which fails on Postgres — this is exactly why the table can only be created by the Flyway migration (which quotes it). Keep the quoting when writing any future migration that touches this table.
+> **`"user"` is a PostgreSQL reserved word** and must always be quoted in SQL. The table is created quoted by the Flyway migration, and `AppUser` maps `@Table(name = "\"user\"")` so Hibernate emits it quoted in queries (`select ... from "user"`). Without the entity-level quoting, Hibernate generates `from user` (unquoted), which Postgres resolves to the keyword — the query fails at runtime with `column <alias>.id does not exist` even though `ddl-auto=validate` passes (schema validation looks the name up through the metadata catalog). Keep the quoting when writing any future migration that touches this table.
 
 ### `user_roles` — `auth.AppUser.roles` (`@ElementCollection`)
 

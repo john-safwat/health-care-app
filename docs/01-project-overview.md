@@ -13,8 +13,8 @@ common/                 cross-cutting code shared by every feature
 ├── exception_handler/  global @RestControllerAdvice — HealthCareExceptionHandler
 ├── respose/            response envelope — BaseResponseBody (sealed Success/Fail records + static factories + builders)
 ├── i18n/               locale + message-key constants — SupportedLocales, MessageKeys
-├── config/             @Configuration classes — LocalizationConfig (LocaleResolver bean)
-└── exception/          (not yet created — custom domain exceptions)
+├── config/             @Configuration classes — LocalizationConfig (LocaleResolver bean), SecurityConfig, JpaAuditingConfig
+└── exception/          custom domain exceptions — DuplicateResourceException (409)
 ```
 
 `common/util/` previously held `TranslationResolver`, a small helper for the documented-but-not-implemented domain-data translation pattern. The pattern is still documented in [05-localization.md](05-localization.md), but the helper has been retired — no feature has yet owned translatable domain data, and the locale-suffixed-column translation logic is small enough to re-derive in a mapper when the first feature needs it. Re-introduce it only if a second feature needs the same lookup.
@@ -23,7 +23,7 @@ Note: the `common/respose/` package directory is misspelled (should be `common/r
 
 `common/security/` holds the JWT authentication plumbing (`JWTService`, `JWTAuthFilter`, `AppAuthenticationProvider`, `SecurityConstants`); `common/config/SecurityConfig.java` wires it into the `SecurityFilterChain`. See [04-security.md](04-security.md) for the full picture.
 
-The first feature package, `auth/` (`AppUser` entity, `UserRoles` enum, `AuthRepository`), has landed — it is consumed by `common/security/` for authentication, but has no controller/service of its own yet (no register/login/refresh endpoints). `patient`, `appointment`, `doctor`, `medical_record`, … remain unbuilt. (Moved out of the earlier `features/auth/` layout in the 2026-08-11 refactor — see [walkthroughs/2026-08-11_auth-feature-refactor.md](walkthroughs/2026-08-11_auth-feature-refactor.md).)
+The first feature package, `auth/` (`AppUser` entity, `UserRoles` enum, `AuthRepository`, plus `AuthController` / `AuthService` / `AuthServiceImpl` / `AuthMapper` and the `dto/` records) has landed and now exposes register/login/refresh endpoints — see [03-api-reference.md](03-api-reference.md). `patient`, `appointment`, `doctor`, `medical_record`, … remain unbuilt. (Moved out of the earlier `features/auth/` layout in the 2026-08-11 refactor — see [walkthroughs/2026-08-11_auth-feature-refactor.md](walkthroughs/2026-08-11_auth-feature-refactor.md).)
 
 ## Cross-cutting infrastructure
 
@@ -35,7 +35,7 @@ A correlation-id filter (`common/config/CorrelationIdFilter.java`) previously re
 
 `common/config/JpaAuditingConfig.java` carries `@EnableJpaAuditing(auditorAwareRef = "auditorAwareImpl")` (extracted from `HealthCareApplication`, per `CLAUDE.md` §14) together with `common/audit/AuditorAwareImpl.java` provide Spring Data JPA auditing. Entities carrying `@CreatedDate` / `@LastModifiedDate` (and, once auth exists, `@CreatedBy` / `@LastModifiedBy`) get `createdAt` / `updatedAt` / `createdBy` / `updatedBy` populated automatically. The four columns themselves are defined once on `common/base/BaseEntity.java`, a `@MappedSuperclass` registered with `AuditingEntityListener` and using Lombok (`@Getter @Setter @NoArgsConstructor(PROTECTED)`) per the standard entity shape in `CLAUDE.md` §5.2; every future `@Entity` should `extends BaseEntity` rather than redeclaring the columns. No entity uses it yet (pre-feature scaffold).
 
-`AuditorAwareImpl` currently returns the fixed string `"System User"` — until authentication exists it can't know the real actor. Once `auth` lands, change it to read the principal from `SecurityContextHolder` (see [04-security.md](04-security.md) known gaps), completing the `createdBy`/`updatedBy`-style audit trail referenced in `CLAUDE.md` §11. This replaced the earlier AOP `UpdateAuditAspect` write-logging aspect (commit `7f9cbe3`).
+`AuditorAwareImpl` reads the authenticated principal from `SecurityContextHolder` (through Spring Security's `UserDetails` contract, so `common/` stays free of feature imports) and records the actor's login identifier as `createdBy`/`updatedBy`; unauthenticated writes such as self-signup fall back to `"System User"` (see [04-security.md](04-security.md)). This replaced the earlier AOP `UpdateAuditAspect` write-logging aspect (commit `7f9cbe3`).
 
 ### Localization (i18n)
 
