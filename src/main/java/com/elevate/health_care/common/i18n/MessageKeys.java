@@ -15,6 +15,13 @@ public final class MessageKeys {
     public static final String HOME_HELLO = "home.hello";
     public static final String ERROR_USER_NOT_FOUND = "error.userNotFound";
     public static final String ERROR_INVALID_PASSWORD = "error.invalidPassword";
+    public static final String AUTH_SIGNUP_SUCCESS = "auth.signup.success";
+    public static final String AUTH_LOGIN_SUCCESS = "auth.login.success";
+    public static final String AUTH_REFRESH_SUCCESS = "auth.refresh.success";
+    public static final String ERROR_EMAIL_ALREADY_REGISTERED = "error.emailAlreadyRegistered";
+    public static final String ERROR_PHONE_ALREADY_REGISTERED = "error.phoneAlreadyRegistered";
+    public static final String ERROR_ACCOUNT_ALREADY_EXISTS = "error.accountAlreadyExists";
+    public static final String ERROR_INVALID_REFRESH_TOKEN = "error.invalidRefreshToken";
 
     private MessageKeys() {
         // not instantiable

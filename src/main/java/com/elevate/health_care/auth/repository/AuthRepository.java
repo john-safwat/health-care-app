@@ -10,4 +10,6 @@ import java.util.UUID;
 @Repository
 public interface AuthRepository extends JpaRepository<AppUser, UUID> {
     Optional<AppUser> findByEmail(String email);
+
+    Optional<AppUser> findByPhone(String phone);
 }

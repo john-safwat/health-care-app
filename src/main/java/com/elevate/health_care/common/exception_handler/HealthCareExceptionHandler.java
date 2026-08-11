@@ -1,7 +1,9 @@
 package com.elevate.health_care.common.exception_handler;
 
+import com.elevate.health_care.common.exception.DuplicateResourceException;
 import com.elevate.health_care.common.i18n.MessageKeys;
 import com.elevate.health_care.common.respose.BaseResponseBody;
+import io.jsonwebtoken.JwtException;
 import java.util.List;
 import java.util.Locale;
 import lombok.RequiredArgsConstructor;
@@ -87,5 +89,25 @@ public class HealthCareExceptionHandler {
                 HttpStatus.BAD_REQUEST,
                 messageFor(MessageKeys.ERROR_VALIDATION, "Validation Error", locale),
                 errors));
+    }
+
+    @ExceptionHandler(DuplicateResourceException.class)
+    public ResponseEntity<BaseResponseBody<Object>> handleDuplicateResource(
+            DuplicateResourceException exception, WebRequest webRequest, Locale locale) {
+        log.warn("Conflict on {}: {}", webRequest.getDescription(false), exception.getMessage());
+        return BaseResponseBody.toResponseEntity(BaseResponseBody.fail(
+                HttpStatus.CONFLICT,
+                messageFor(exception.getMessageKey(), exception.getMessage(), locale),
+                null));
+    }
+
+    @ExceptionHandler(JwtException.class)
+    public ResponseEntity<BaseResponseBody<Object>> handleJwtException(
+            JwtException exception, WebRequest webRequest, Locale locale) {
+        log.warn("Invalid token on {}: {}", webRequest.getDescription(false), exception.getMessage());
+        return BaseResponseBody.toResponseEntity(BaseResponseBody.fail(
+                HttpStatus.UNAUTHORIZED,
+                messageFor(MessageKeys.ERROR_UNAUTHORIZED, "Authentication failed.", locale),
+                null));
     }
 }

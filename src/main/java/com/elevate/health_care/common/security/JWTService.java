@@ -56,12 +56,20 @@ public class JWTService {
         return resolver.apply(claims);
     }
 
-    private String extractUserId(String token) {
+    /**
+     * Returns the {@code id} claim embedded in a token (the subject user's UUID
+     * as a string). Used by the refresh flow to reload the user before validating.
+     */
+    public String extractUserId(String token) {
         return extractClaim(token, claims -> claims.get("id", String.class));
     }
 
     public String extractEmail(String token) {
         return extractClaim(token, claims -> claims.get("email", String.class));
+    }
+
+    public long accessTokenExpiryMillis() {
+        return Long.parseLong(jwtExpireToken);
     }
 
     public boolean isValid(String token, AppUser userDetails) {

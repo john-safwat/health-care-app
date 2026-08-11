@@ -2,6 +2,7 @@ package com.elevate.health_care.common.security;
 
 import com.elevate.health_care.common.i18n.MessageKeys;
 import com.elevate.health_care.auth.repository.AuthRepository;
+import java.util.Locale;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.MessageSource;
@@ -27,7 +28,7 @@ class AppAuthenticationProvider implements AuthenticationProvider {
         var email = authentication.getName();
         var password = authentication.getCredentials().toString();
 
-        var user = repository.findByEmail(email).orElseThrow(() -> new BadCredentialsException(messageSource.getMessage(MessageKeys.ERROR_USER_NOT_FOUND, null, LocaleContextHolder.getLocale())));
+        var user = repository.findByEmail(email.toLowerCase(Locale.ROOT)).orElseThrow(() -> new BadCredentialsException(messageSource.getMessage(MessageKeys.ERROR_USER_NOT_FOUND, null, LocaleContextHolder.getLocale())));
 
         if (!passwordEncoder.matches(password, user.getPassword())) {
             throw new BadCredentialsException(messageSource.getMessage(MessageKeys.ERROR_INVALID_PASSWORD, null, LocaleContextHolder.getLocale()));
