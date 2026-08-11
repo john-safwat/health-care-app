@@ -4,6 +4,10 @@
 
 - [01-project-overview.md](01-project-overview.md) — architecture baseline, package layout, cross-cutting infrastructure.
 
+## Database
+
+- [02-database-schema.md](02-database-schema.md) — Flyway migrations, tables, zero-downtime rules.
+
 ## API
 
 - `03-api-reference.md` — endpoint reference (created on first endpoint work).
