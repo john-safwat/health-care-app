@@ -9,6 +9,7 @@ Schema evolution is managed by **Flyway** migrations under `src/main/resources/d
 | Version | Description | Backward-compatible |
 |---------|-------------|---------------------|
 | `V1__create_user_and_user_roles_tables.sql` | Creates the `user` and `user_roles` tables backing the `auth` feature's `AppUser` entity | — (initial schema) |
+| `V2__create_patient_table.sql` | Creates the `patient` table backing the `patient` feature's `Patient` entity (1-to-1 profile per `user`) | Yes — new table only, no change to existing tables |
 
 The database is Postgres; all timestamp columns are `timestamptz` (`CLAUDE.md` §13).
 
@@ -40,6 +41,27 @@ Backs `AppUser` (`@Entity @Table(name = "\"user\"")`, extends `BaseEntity` for a
 | `role` | `varchar(255)` | NOT NULL, `CHECK (role IN ('PATIENT','DOCTOR','CLINIC_ADMIN','ADMIN'))` |
 
 PK is `(user_id, role)`. Fetched `EAGER` on the entity (roles back `getAuthorities()`; see `docs/04-security.md`).
+
+### `patient` — `patient.entity.Patient`
+
+Backs `Patient` (`@Entity @Table(name = "patient")`, extends `BaseEntity` for auditing). One profile per `PATIENT` account — 1-to-1 with `user` (created by `V2`, `uq_patient_user` unique on `user_id`). A fresh row is created automatically right after signup (`AuthServiceImpl` → `PatientService.createEmptyProfile`), so a signed-up patient always has a profile.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| `id` | `uuid` | PK, assigned by the app (`@GeneratedValue(strategy = GenerationType.UUID)`) |
+| `user_id` | `uuid` | NOT NULL, `UNIQUE`, FK → `"user"(id)` (1-to-1) |
+| `date_of_birth` | `date` | |
+| `gender` | `varchar(255)` | `patient/enums/Gender` (`MALE`, `FEMALE`, `OTHER`, `PREFER_NOT_TO_SAY`) |
+| `address` | `varchar(255)` | |
+| `insurance_provider` | `varchar(255)` | |
+| `policy_number` | `varchar(255)` | |
+| `medical_history` | `text` | **Encrypted at rest** — AES-256-GCM ciphertext, wire format `base64(iv || ciphertext)`, written/read via `MedicalHistoryAttributeConverter`. Never stores plaintext |
+| `created_at` | `timestamptz` | NOT NULL, auditing (`BaseEntity`) |
+| `created_by` | `varchar(255)` | NOT NULL, auditing (`BaseEntity`) |
+| `updated_at` | `timestamptz` | NOT NULL, auditing (`BaseEntity`) |
+| `updated_by` | `varchar(255)` | auditing (`BaseEntity`) |
+
+> **Encryption note:** the entity attribute `medicalHistory` holds plaintext in the JPA layer (the converter decrypts on read / encrypts on write); only the database column holds ciphertext. The key comes from `MEDICAL_HISTORY_ENCRYPTION_KEY` (`medical.history.encryption.key`) — a missing or malformed key fails the app at boot (`AesGcmTextEncryptor` constructor, `CLAUDE.md` §4). See `04-security.md`.
 
 ## Zero-downtime rules
 

@@ -1,6 +1,7 @@
 package com.elevate.health_care.common.exception_handler;
 
 import com.elevate.health_care.common.exception.DuplicateResourceException;
+import com.elevate.health_care.common.exception.EntityNotFoundException;
 import com.elevate.health_care.common.i18n.MessageKeys;
 import com.elevate.health_care.common.respose.BaseResponseBody;
 import io.jsonwebtoken.JwtException;
@@ -97,6 +98,16 @@ public class HealthCareExceptionHandler {
         log.warn("Conflict on {}: {}", webRequest.getDescription(false), exception.getMessage());
         return BaseResponseBody.toResponseEntity(BaseResponseBody.fail(
                 HttpStatus.CONFLICT,
+                messageFor(exception.getMessageKey(), exception.getMessage(), locale),
+                null));
+    }
+
+    @ExceptionHandler(EntityNotFoundException.class)
+    public ResponseEntity<BaseResponseBody<Object>> handleNotFound(
+            EntityNotFoundException exception, WebRequest webRequest, Locale locale) {
+        log.warn("Resource not found on {}: {}", webRequest.getDescription(false), exception.getMessage());
+        return BaseResponseBody.toResponseEntity(BaseResponseBody.fail(
+                HttpStatus.NOT_FOUND,
                 messageFor(exception.getMessageKey(), exception.getMessage(), locale),
                 null));
     }

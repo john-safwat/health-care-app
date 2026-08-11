@@ -22,7 +22,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
         "spring.docker.compose.enabled=false",
         "jwt.secret=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
         "jwt.token.expiry.time=3600000",
-        "jwt.refresh.token.expiry.time=604800000"
+        "jwt.refresh.token.expiry.time=604800000",
+        "medical.history.encryption.key=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
 })
 class HealthCareApplicationTests {
 

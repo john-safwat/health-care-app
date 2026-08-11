@@ -99,6 +99,66 @@ Response `200 OK` — same `data` shape as signup.
 
 Errors: `400` (validation), `401` (invalid, malformed, or expired refresh token).
 
+> **Signup side-effect:** `POST /api/v1/auth/signup` also creates the caller's empty `patient` profile row (1-to-1 with the account) inside the same transaction — see `patient` below. If that profile creation fails, the whole signup rolls back.
+
+---
+
+## GET /api/v1/patients/me — own profile
+
+Protected (Bearer access token required). Returns the authenticated caller's **own** patient profile, joined with the account-level basics (`name`/`email`/`phone` from `AppUser`). The lookup is scoped entirely to the authenticated principal — the URL carries no identifier and the service never trusts a caller-supplied id — so a user can only ever see their own profile (`CLAUDE.md` §11). `medicalHistory` is returned in plaintext to its owner (decrypted by the entity's attribute converter).
+
+Response `200 OK`:
+
+```json
+{
+  "code": 200,
+  "status": "200 OK",
+  "message": "Patient profile retrieved successfully.",
+  "data": {
+    "id": "…",
+    "userId": "…",
+    "name": "Ahmed Patient",
+    "email": "ahmed@example.com",
+    "phone": "01000000001",
+    "dateOfBirth": null,
+    "gender": null,
+    "address": null,
+    "insuranceProvider": null,
+    "policyNumber": null,
+    "medicalHistory": null
+  }
+}
+```
+
+A freshly registered account already has an empty profile (auto-created at signup), so `200` is the normal response. `404` is returned only in the edge case where a `PATIENT` account has no profile row.
+
+Errors: `401` (missing/invalid bearer token), `404` (no profile for the account).
+
+## PUT /api/v1/patients/me — update own profile
+
+Protected (Bearer access token required). Full-replace (`PUT`) semantics: **omitted fields are cleared to `null`** (use `PATCH` later if partial-update semantics are ever needed). All fields are optional in the payload:
+
+```json
+{
+  "dateOfBirth": "1990-05-20",
+  "gender": "MALE",
+  "address": "Cairo, Egypt",
+  "insuranceProvider": "Insurance Co",
+  "policyNumber": "POL-123",
+  "medicalHistory": "Asthma. Allergic to penicillin."
+}
+```
+
+- `dateOfBirth` — ISO `yyyy-MM-dd`, must be a past date (`@Past`).
+- `gender` — `MALE` | `FEMALE` | `OTHER` | `PREFER_NOT_TO_SAY` (`patient/enums/Gender`).
+- `address` — max 255 chars (matches `patient.address varchar(255)`).
+- `insuranceProvider`, `policyNumber` — max 255 chars.
+- `medicalHistory` — free text (max 20000 chars); **encrypted at rest** with AES-256-GCM (field-level, per `04-security.md`); returned in plaintext only to its owner.
+
+Response `200 OK` — same `data` shape as `GET /api/v1/patients/me`.
+
+Errors: `400` (validation), `401` (missing/invalid bearer token), `404` (no profile for the account).
+
 ---
 
 ## GET /api/main/hello — health smoke endpoint
@@ -111,4 +171,4 @@ Public. Returns the localized `home.hello` message (pre-auth placeholder; docume
 
 - `POST /api/v1/auth/logout`, reset-password, MFA — deferred.
 - `DOCTOR` / `CLINIC_ADMIN` / `ADMIN` registration/provisioning — deferred to the `admin` feature.
-- `patient`, `appointment`, `doctor`, `medical_record` feature endpoints.
+- `appointment`, `doctor`, `medical_record` feature endpoints.

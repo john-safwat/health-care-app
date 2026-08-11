@@ -10,6 +10,7 @@ import com.elevate.health_care.auth.repository.AuthRepository;
 import com.elevate.health_care.common.exception.DuplicateResourceException;
 import com.elevate.health_care.common.i18n.MessageKeys;
 import com.elevate.health_care.common.security.JWTService;
+import com.elevate.health_care.patient.service.PatientService;
 import io.jsonwebtoken.JwtException;
 import java.util.Locale;
 import java.util.Set;
@@ -35,6 +36,7 @@ public class AuthServiceImpl implements AuthService {
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
     private final JWTService jwtService;
+    private final PatientService patientService;
 
     @Override
     @Transactional
@@ -74,6 +76,7 @@ public class AuthServiceImpl implements AuthService {
                     "An account with this email or phone already exists.");
         }
         log.info("Account created for user {}", saved.getId());
+        patientService.createEmptyProfile(saved);
         return buildAuthResponse(saved);
     }
 

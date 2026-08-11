@@ -22,6 +22,9 @@ public final class MessageKeys {
     public static final String ERROR_PHONE_ALREADY_REGISTERED = "error.phoneAlreadyRegistered";
     public static final String ERROR_ACCOUNT_ALREADY_EXISTS = "error.accountAlreadyExists";
     public static final String ERROR_INVALID_REFRESH_TOKEN = "error.invalidRefreshToken";
+    public static final String ERROR_PATIENT_PROFILE_NOT_FOUND = "error.patientProfileNotFound";
+    public static final String PATIENT_PROFILE_FETCHED = "patient.profile.fetched";
+    public static final String PATIENT_PROFILE_UPDATED = "patient.profile.updated";
 
     private MessageKeys() {
         // not instantiable
