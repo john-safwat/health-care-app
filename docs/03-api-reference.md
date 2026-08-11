@@ -167,6 +167,186 @@ Errors: `400` (validation), `401` (missing/invalid bearer token), `404` (no prof
 
 ---
 
+---
+
+## Doctor & specialty
+
+The `doctor` feature manages doctor profiles, weekly availability and the public search/browse directory. Self-management endpoints (`/v1/doctors/me*`) require a **`DOCTOR`-role** account; search/browse and specialties are **public-read to any authenticated user**.
+
+> **DOCTOR accounts are not self-service** — self-signup creates `PATIENT` only (see `auth` above). A `DOCTOR` account must already exist (admin-provisioning flow not yet built) before the self-management endpoints can be used; the search/browse endpoints work with any account, including a `PATIENT`.
+
+### GET /api/v1/doctors/me — own doctor profile
+
+Protected (`DOCTOR` role required). Returns the caller's own professional profile joined with the account-level basics (`name`/`email`/`phone` from `AppUser`). Scoped entirely to the authenticated principal.
+
+Response `200 OK`:
+
+```json
+{
+  "code": 200,
+  "status": "200 OK",
+  "message": "Doctor profile retrieved successfully.",
+  "data": {
+    "id": "…",
+    "userId": "…",
+    "name": "Dr Sara Hassan",
+    "email": "sara.doctor@example.com",
+    "phone": "01000000002",
+    "bio": null,
+    "certifications": null,
+    "yearsOfExperience": null,
+    "consultationPrice": null,
+    "gender": null,
+    "onLeave": false,
+    "specialties": [],
+    "availability": []
+  }
+}
+```
+
+Errors: `401` (missing/invalid bearer token), `403` (authenticated but not a `DOCTOR`), `404` (no doctor profile yet — unlike patients, a `DOCTOR` row is **not** auto-created; it appears on the first `PUT /v1/doctors/me`).
+
+### PUT /api/v1/doctors/me — create/update own doctor profile
+
+Protected (`DOCTOR` role required). **Upsert + full-replace (`PUT`) semantics — this is NOT a partial update.** Creates the profile row on first call; on every call, any field you omit (or set to `null`) is **cleared** on the server. Send every field you want to keep.
+
+All fields optional (optional = each may be omitted, but omitting one clears it; `onLeave` omitted/null resets to `false`; `specialtyIds` omitted/null clears the specialties):
+
+```json
+{
+  "bio": "Cardiologist with 10 years of experience.",
+  "certifications": "Board Certified",
+  "yearsOfExperience": 10,
+  "consultationPrice": 100.00,
+  "gender": "MALE",
+  "onLeave": false,
+  "specialtyIds": ["11111111-1111-1111-1111-111111111101"]
+}
+```
+
+- `bio`, `certifications` — free text, max 2000 chars.
+- `yearsOfExperience` — non-negative integer.
+- `consultationPrice` — non-negative decimal, max 8 integer + 2 fraction digits.
+- `gender` — `MALE` | `FEMALE` | `OTHER` | `PREFER_NOT_TO_SAY` (`common/enums/Gender`).
+- `onLeave` — boolean; `true` excludes the doctor from search results by default (see `GET /v1/doctors`).
+- `specialtyIds` — UUIDs referencing seeded `specialty` rows (see `GET /v1/specialties`).
+
+Response `200 OK` — same `data` shape as `GET /v1/doctors/me`.
+
+Errors: `400` (validation), `401` (missing/invalid bearer token), `403` (not a `DOCTOR`), `404` (unknown `specialtyId`).
+
+### GET /api/v1/doctors/me/availability — own weekly availability
+
+Protected (`DOCTOR` role required). Returns the caller's weekly recurring schedule, sorted by `dayOfWeek` then `startTime`.
+
+Response `200 OK`:
+
+```json
+{
+  "code": 200,
+  "status": "200 OK",
+  "message": "Availability schedule retrieved successfully.",
+  "data": [
+    { "id": "…", "dayOfWeek": "MONDAY", "startTime": "09:00", "endTime": "17:00" }
+  ]
+}
+```
+
+Errors: `401` (missing/invalid bearer token), `403` (not a `DOCTOR`), `404` (no doctor profile yet).
+
+### PUT /api/v1/doctors/me/availability — replace own weekly availability
+
+Protected (`DOCTOR` role required). **Full-replace of the whole slot list (idempotent)** — send the complete schedule; slots not in the payload are removed. Requires an existing profile (`404` otherwise).
+
+Request — an array of slots; `startTime` must be strictly before `endTime`:
+
+```json
+[
+  { "dayOfWeek": "MONDAY", "startTime": "09:00", "endTime": "17:00" },
+  { "dayOfWeek": "WEDNESDAY", "startTime": "09:00", "endTime": "13:00" }
+]
+```
+
+- `dayOfWeek` — required, `MONDAY`…`SUNDAY`.
+- `startTime`, `endTime` — required, `HH:mm` (24-hour).
+
+Response `200 OK` — same `data` shape as `GET /v1/doctors/me/availability`.
+
+Errors: `400` (validation — including `startTime` at/after `endTime`), `401`, `403`, `404` (no doctor profile yet).
+
+### GET /api/v1/doctors — search/browse doctors
+
+Protected (any authenticated user). Paginated, filterable directory of doctor profiles. **On-leave doctors are excluded by default** (`excludeOnLeave=true`); pass `excludeOnLeave=false` to include them. Results are sorted by doctor name ascending by default (`sort=user.name`).
+
+Query params:
+
+| Param | Type | Default | Notes |
+|---|---|---|---|
+| `specialtyId` | UUID | — | Filter to doctors with this specialty |
+| `gender` | `MALE` / `FEMALE` / `OTHER` / `PREFER_NOT_TO_SAY` | — | Filter by doctor gender |
+| `minPrice` | decimal | — | `consultationPrice >=` |
+| `maxPrice` | decimal | — | `consultationPrice <=` |
+| `excludeOnLeave` | boolean | `true` | `false` includes on-leave doctors |
+| `page` / `size` / `sort` | — | `0` / `20` / `user.name,asc` | Spring `Pageable` |
+
+Response `200 OK` — `data` is a Spring `Page` (`content`, `totalElements`, `totalPages`, `number`, `size`, `numberOfElements`, `first`, `last`, `sort`, `pageable`, `empty`):
+
+```json
+{
+  "code": 200,
+  "status": "200 OK",
+  "message": "Search results returned successfully.",
+  "data": {
+    "content": [
+      {
+        "id": "…",
+        "name": "Dr Sara Hassan",
+        "gender": "FEMALE",
+        "yearsOfExperience": 10,
+        "consultationPrice": 100.00,
+        "onLeave": false,
+        "specialties": [ { "id": "…", "name": "Cardiology" } ]
+      }
+    ],
+    "totalElements": 1,
+    "totalPages": 1,
+    "number": 0,
+    "size": 20,
+    "numberOfElements": 1,
+    "first": true,
+    "last": true,
+    "empty": false,
+    "sort": { "sorted": true, "empty": false, "unsorted": false },
+    "pageable": { "page": 0, "size": 20, "sort": { "sorted": true, "empty": false, "unsorted": false } }
+  }
+}
+```
+
+Errors: `400` (invalid filter value — e.g. a non-UUID `specialtyId`, a bad enum/price — via `MethodArgumentTypeMismatchException`), `401`.
+
+### GET /api/v1/doctors/{id} — public doctor profile
+
+Protected (any authenticated user). Returns a single doctor's full profile by id — including on-leave doctors (the `onLeave` flag tells the client they're unavailable). Same `data` shape as `GET /v1/doctors/me`.
+
+Errors: `401`, `404` (unknown doctor id).
+
+### GET /api/v1/specialties — list medical specialties
+
+Protected (any authenticated user). Read-only reference data used to build the doctor-search specialty filter. Returns the seeded specialties sorted by name:
+
+```json
+{
+  "code": 200,
+  "status": "200 OK",
+  "message": "Specialties retrieved successfully.",
+  "data": [ { "id": "…", "name": "Cardiology" }, { "id": "…", "name": "Dentistry" } ]
+}
+```
+
+Errors: `401`.
+
+---
+
 ## GET /api/main/hello — health smoke endpoint
 
 Public. Returns the localized `home.hello` message (pre-auth placeholder; documented for completeness).
@@ -176,5 +356,5 @@ Public. Returns the localized `home.hello` message (pre-auth placeholder; docume
 ## Not yet built
 
 - `POST /api/v1/auth/logout`, reset-password, MFA — deferred.
-- `DOCTOR` / `CLINIC_ADMIN` / `ADMIN` registration/provisioning — deferred to the `admin` feature.
-- `appointment`, `doctor`, `medical_record` feature endpoints.
+- `DOCTOR` / `CLINIC_ADMIN` / `ADMIN` registration/provisioning — deferred to the `admin` feature. Until it lands, `DOCTOR` accounts can only be created directly in the database (no self-service path).
+- `appointment`, `medical_record` feature endpoints.

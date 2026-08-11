@@ -10,6 +10,7 @@ Schema evolution is managed by **Flyway** migrations under `src/main/resources/d
 |---------|-------------|---------------------|
 | `V1__create_user_and_user_roles_tables.sql` | Creates the `user` and `user_roles` tables backing the `auth` feature's `AppUser` entity | — (initial schema) |
 | `V2__create_patient_table.sql` | Creates the `patient` table backing the `patient` feature's `Patient` entity (1-to-1 profile per `user`) | Yes — new table only, no change to existing tables |
+| `V3__create_doctor_tables.sql` | Creates the `specialty`, `doctor`, `doctor_availability`, `doctor_specialty` tables backing the `doctor` feature, plus indexes for the search path and the seeded specialty master data | Yes — new tables + seed rows only, no change to existing tables |
 
 The database is Postgres; all timestamp columns are `timestamptz` (`CLAUDE.md` §13).
 
@@ -62,6 +63,56 @@ Backs `Patient` (`@Entity @Table(name = "patient")`, extends `BaseEntity` for au
 | `updated_by` | `varchar(255)` | auditing (`BaseEntity`) |
 
 > **Encryption note:** the entity attribute `medicalHistory` holds plaintext in the JPA layer (the converter decrypts on read / encrypts on write); only the database column holds ciphertext. The key comes from `MEDICAL_HISTORY_ENCRYPTION_KEY` (`medical.history.encryption.key`) — a missing or malformed key fails the app at boot (`AesGcmTextEncryptor` constructor, `CLAUDE.md` §4). See `04-security.md`.
+
+### `specialty` — `doctor.entity.Specialty` (created by `V3`)
+
+Seeded reference data (10 specialties with deterministic ids in `V3`) that doctors link to and patients filter search by. Not auto-created per feature — a fixed master-data table.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| `id` | `uuid` | PK, deterministic seeded value |
+| `name` | `varchar(255)` | `UNIQUE` |
+| `created_at` / `created_by` / `updated_at` / `updated_by` | `timestamptz` / `varchar(255)` | auditing (`BaseEntity`) |
+
+### `doctor` — `doctor.entity.Doctor` (created by `V3`)
+
+Backs `Doctor` (`@Entity @Table(name = "doctor")`, extends `BaseEntity`). One professional profile per `DOCTOR`-role account — 1-to-1 with `user` (`uq_doctor_user` unique on `user_id`). Unlike `patient`, a row is **not** auto-created at signup: self-signup is `PATIENT`-only, and the row is created by the doctor themself via `PUT /v1/doctors/me` (upsert).
+
+| Column | Type | Notes |
+|--------|------|-------|
+| `id` | `uuid` | PK, assigned by the app (`@GeneratedValue(strategy = GenerationType.UUID)`) |
+| `user_id` | `uuid` | NOT NULL, `UNIQUE`, FK → `"user"(id)` (1-to-1) |
+| `bio` | `text` | |
+| `certifications` | `text` | |
+| `years_of_experience` | `integer` | |
+| `consultation_price` | `numeric(10,2)` | |
+| `gender` | `varchar(255)` | `common/enums/Gender` (`MALE`, `FEMALE`, `OTHER`, `PREFER_NOT_TO_SAY`) |
+| `on_leave` | `boolean` | NOT NULL, default `false`; excludes the doctor from default search results |
+| `created_at` / `created_by` / `updated_at` / `updated_by` | `timestamptz` / `varchar(255)` | auditing (`BaseEntity`) |
+
+The professional profile is **public read** (search/browse) but self-managed (only the owning `DOCTOR` account can write it) — see `04-security.md`.
+
+### `doctor_availability` — `doctor.entity.DoctorAvailability` (created by `V3`)
+
+The doctor's weekly recurring schedule. Rows are owned by `Doctor` (`@OneToMany` cascade `ALL` + orphan removal) so the full-replace `PUT /v1/doctors/me/availability` stays in one place.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| `id` | `uuid` | PK, assigned by the app |
+| `doctor_id` | `uuid` | NOT NULL, FK → `doctor(id)`, indexed (`idx_doctor_availability_doctor`) |
+| `day_of_week` | `varchar(255)` | `java.time.DayOfWeek` (`MONDAY`…`SUNDAY`) |
+| `start_time` | `time` | |
+| `end_time` | `time` | Must be after `start_time` (validated at the API layer) |
+| `created_at` / `created_by` / `updated_at` / `updated_by` | `timestamptz` / `varchar(255)` | auditing (`BaseEntity`) |
+
+### `doctor_specialty` — `doctor.entity.Doctor.specialties` (`@ManyToMany`, created by `V3`)
+
+| Column | Type | Notes |
+|--------|------|-------|
+| `doctor_id` | `uuid` | NOT NULL, FK → `doctor(id)` |
+| `specialty_id` | `uuid` | NOT NULL, FK → `specialty(id)`, indexed (`idx_doctor_specialty_specialty`) |
+
+PK is `(doctor_id, specialty_id)`.
 
 ## Zero-downtime rules
 

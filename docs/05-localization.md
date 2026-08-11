@@ -29,6 +29,24 @@ Each call passes the historical English string as the `defaultMessage` argument 
 
 `BaseResponseBody` itself is unchanged and stays generic — its `message` field is a plain `String`; producing a localized value is the caller's responsibility. Future controllers that call `BaseResponseBody.success(...)` with a business message should resolve it the same way (`messageSource.getMessage(...)` with a `Locale` parameter), not rely on the method's hardcoded default parameter.
 
+## Business & domain message keys
+
+`MessageKeys` (`common/i18n/MessageKeys.java`) holds every key used by controllers and services; each is defined in all three bundles (`messages.properties`, `messages_en.properties`, `messages_ar.properties`). In addition to the four system-message keys above:
+
+| Key | English default |
+|---|---|
+| `home.hello` | Hello World |
+| `patient.profile.fetched` / `patient.profile.updated` | Patient profile retrieved/updated successfully. |
+| `error.patientProfileNotFound` | Patient profile not found. |
+| `doctor.profile.fetched` / `doctor.profile.updated` | Doctor profile retrieved/updated successfully. |
+| `doctor.availability.fetched` / `doctor.availability.updated` | Availability schedule retrieved/updated successfully. |
+| `doctor.found` / `doctor.search.results` | Doctor retrieved successfully. / Search results returned successfully. |
+| `specialty.list.fetched` | Specialties retrieved successfully. |
+| `error.doctorNotFound` / `error.specialtyNotFound` | Doctor profile not found. / Specialty not found. |
+| `doctor.availability.invalidRange` | startTime must be before endTime. |
+
+The convention: `error.*` for exception messages, a feature-prefixed noun for business success messages, and a feature-prefixed descriptive key for domain-specific validation messages (see below).
+
 ## Bean Validation messages (`@NotBlank`, etc.)
 
 `spring-boot-starter-validation` is required for `@Valid`/Jakarta Bean Validation to work at all (it was previously missing — see the follow-up in [2026-08-07_error-response-envelope.md](walkthroughs/2026-08-07_error-response-envelope.md)). Once present, Boot's `ValidationAutoConfiguration` wires the application's `MessageSource` into `LocalValidatorFactoryBean` automatically (no extra bean needed), and Spring's `LocalValidatorFactoryBean` wraps interpolation so the *default* interpolation call (used during normal `@Valid` binding) resolves against `LocaleContextHolder.getLocale()` — i.e. the same locale our `LocaleResolver` bean set for the request.
@@ -40,7 +58,9 @@ The practical effect: overriding a **standard Jakarta constraint's own message k
 jakarta.validation.constraints.NotBlank.message=هذا الحقل مطلوب ولا يجوز أن يكون فارغًا.
 ```
 
-`i18n/messages.properties` / `i18n/messages_ar.properties` currently override: `NotBlank`, `NotNull`, `Email`, `Size`, `Past`, `Pattern`. Add more Jakarta constraint keys (`Max`, `Min`, `Digits`, `Future`, …) to both bundles as features start using them. A domain-specific validation message (not a generic constraint) should still use an explicit `message = "{some.specific.key}"` on the annotation, with `some.specific.key` defined in both bundles.
+`i18n/messages.properties` / `i18n/messages_ar.properties` currently override: `NotBlank`, `NotNull`, `Email`, `Size`, `Past`, `Pattern`. Add more Jakarta constraint keys (`Max`, `Min`, `Digits`, `Future`, …) to both bundles as features start using them. A domain-specific validation message (not a generic constraint) should still use an explicit `message = "{some.specific.key}"` on the annotation, with `some.specific.key` defined in both bundles — e.g. the doctor availability cross-field rule uses `{doctor.availability.invalidRange}` on `@AssertTrue` (`AvailabilitySlotRequest.isValidRange()`).
+
+> **List-bodied validation note.** Validation failures on a controller body that is a `List` (e.g. `@Valid List<@Valid AvailabilitySlotRequest>`) surface as `HandlerMethodValidationException`, not `MethodArgumentNotValidException`. `HealthCareExceptionHandler` handles both and returns the same `400` envelope with the (uninterpolated) constraint message keys in `errors`. 
 
 ## Domain-data translation (documented pattern, not yet implemented)
 

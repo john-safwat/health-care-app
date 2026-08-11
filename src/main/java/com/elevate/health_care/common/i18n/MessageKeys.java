@@ -25,6 +25,16 @@ public final class MessageKeys {
     public static final String ERROR_PATIENT_PROFILE_NOT_FOUND = "error.patientProfileNotFound";
     public static final String PATIENT_PROFILE_FETCHED = "patient.profile.fetched";
     public static final String PATIENT_PROFILE_UPDATED = "patient.profile.updated";
+    public static final String ERROR_DOCTOR_NOT_FOUND = "error.doctorNotFound";
+    public static final String ERROR_SPECIALTY_NOT_FOUND = "error.specialtyNotFound";
+    public static final String DOCTOR_PROFILE_FETCHED = "doctor.profile.fetched";
+    public static final String DOCTOR_PROFILE_UPDATED = "doctor.profile.updated";
+    public static final String DOCTOR_AVAILABILITY_FETCHED = "doctor.availability.fetched";
+    public static final String DOCTOR_AVAILABILITY_UPDATED = "doctor.availability.updated";
+    public static final String DOCTOR_FOUND = "doctor.found";
+    public static final String DOCTOR_SEARCH_RESULTS = "doctor.search.results";
+    public static final String SPECIALTIES_FETCHED = "specialty.list.fetched";
+    public static final String DOCTOR_AVAILABILITY_INVALID_RANGE = "doctor.availability.invalidRange";
 
     private MessageKeys() {
         // not instantiable

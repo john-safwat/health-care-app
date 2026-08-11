@@ -7,9 +7,11 @@ import com.elevate.health_care.common.respose.BaseResponseBody;
 import io.jsonwebtoken.JwtException;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.MessageSource;
+import org.springframework.context.MessageSourceResolvable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
@@ -18,6 +20,8 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 /**
  * Global error handler that maps thrown exceptions to a {@link BaseResponseBody.Fail}
@@ -90,6 +94,31 @@ public class HealthCareExceptionHandler {
                 HttpStatus.BAD_REQUEST,
                 messageFor(MessageKeys.ERROR_VALIDATION, "Validation Error", locale),
                 errors));
+    }
+
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public ResponseEntity<BaseResponseBody<Object>> handleMethodValidationException(
+            HandlerMethodValidationException exception, WebRequest webRequest, Locale locale) {
+        List<String> errors = exception.getParameterValidationResults().stream()
+                .flatMap(result -> result.getResolvableErrors().stream())
+                .map(MessageSourceResolvable::getDefaultMessage)
+                .filter(Objects::nonNull)
+                .toList();
+        log.warn("Validation failed on {}: {}", webRequest.getDescription(false), errors);
+        return BaseResponseBody.toResponseEntity(BaseResponseBody.fail(
+                HttpStatus.BAD_REQUEST,
+                messageFor(MessageKeys.ERROR_VALIDATION, "Validation Error", locale),
+                errors));
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<BaseResponseBody<Object>> handleTypeMismatchException(
+            MethodArgumentTypeMismatchException exception, WebRequest webRequest, Locale locale) {
+        log.warn("Invalid request value on {}: {}", webRequest.getDescription(false), exception.getMessage());
+        return BaseResponseBody.toResponseEntity(BaseResponseBody.fail(
+                HttpStatus.BAD_REQUEST,
+                messageFor(MessageKeys.ERROR_VALIDATION, "Validation Error", locale),
+                List.of("Invalid value for parameter '" + exception.getName() + "'")));
     }
 
     @ExceptionHandler(DuplicateResourceException.class)

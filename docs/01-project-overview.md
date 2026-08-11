@@ -57,6 +57,7 @@ A correlation-id filter (`common/config/CorrelationIdFilter.java`) previously re
 - `org.projectlombok:lombok` — annotation processor wired into `maven-compiler-plugin` per the standard shape in `CLAUDE.md` §5.2 (entities: `@Getter + @Setter + @NoArgsConstructor(PROTECTED)`) and §6 / §18 (services / handlers: `@RequiredArgsConstructor`, `@Slf4j`).
 - `spring-boot-starter-flyway` (+ `org.flywaydb:flyway-database-postgresql`) — schema is Flyway-managed (`CLAUDE.md` §5.1); migrations live in `src/main/resources/db/migration/` and the current shape is documented in [02-database-schema.md](02-database-schema.md). The Boot 4.1 `spring-boot-starter-flyway` artifact is required (not bare `flyway-core`), because Boot 4 ships its auto-configurations in per-starter modules.
 - `spring-boot-starter-aspectj` — remains in the pom from the earlier AOP `UpdateAuditAspect`; that aspect was removed (commit `7f9cbe3`), so the dependency is currently unused and a candidate for removal.
+- `org.mapstruct:mapstruct` (+ `mapstruct-processor`) — project-wide bean-mapping for `Entity ↔ DTO` (`CLAUDE.md` §6); every feature mapper is a `@Mapper(componentModel = "spring")` interface whose generated `*MapperImpl` is a Spring bean, replacing the hand-written `@Component` mappers (see [walkthroughs/2026-08-12_mapstruct-mappers.md](walkthroughs/2026-08-12_mapstruct-mappers.md)).
 
 ## Configuration profiles
 
