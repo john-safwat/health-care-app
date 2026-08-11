@@ -33,7 +33,7 @@ A correlation-id filter (`common/config/CorrelationIdFilter.java`) previously re
 
 ### Auditing (createdBy / updatedBy)
 
-`@EnableJpaAuditing(auditorAwareRef = "auditorAwareImpl")` on `HealthCareApplication` together with `common/audit/AuditorAwareImpl.java` provide Spring Data JPA auditing. Entities carrying `@CreatedDate` / `@LastModifiedDate` (and, once auth exists, `@CreatedBy` / `@LastModifiedBy`) get `createdAt` / `updatedAt` / `createdBy` / `updatedBy` populated automatically. The four columns themselves are defined once on `common/base/BaseEntity.java`, a `@MappedSuperclass` registered with `AuditingEntityListener` and using Lombok (`@Getter @Setter @NoArgsConstructor(PROTECTED)`) per the standard entity shape in `CLAUDE.md` §5.2; every future `@Entity` should `extends BaseEntity` rather than redeclaring the columns. No entity uses it yet (pre-feature scaffold).
+`common/config/JpaAuditingConfig.java` carries `@EnableJpaAuditing(auditorAwareRef = "auditorAwareImpl")` (extracted from `HealthCareApplication`, per `CLAUDE.md` §14) together with `common/audit/AuditorAwareImpl.java` provide Spring Data JPA auditing. Entities carrying `@CreatedDate` / `@LastModifiedDate` (and, once auth exists, `@CreatedBy` / `@LastModifiedBy`) get `createdAt` / `updatedAt` / `createdBy` / `updatedBy` populated automatically. The four columns themselves are defined once on `common/base/BaseEntity.java`, a `@MappedSuperclass` registered with `AuditingEntityListener` and using Lombok (`@Getter @Setter @NoArgsConstructor(PROTECTED)`) per the standard entity shape in `CLAUDE.md` §5.2; every future `@Entity` should `extends BaseEntity` rather than redeclaring the columns. No entity uses it yet (pre-feature scaffold).
 
 `AuditorAwareImpl` currently returns the fixed string `"System User"` — until authentication exists it can't know the real actor. Once `auth` lands, change it to read the principal from `SecurityContextHolder` (see [04-security.md](04-security.md) known gaps), completing the `createdBy`/`updatedBy`-style audit trail referenced in `CLAUDE.md` §11. This replaced the earlier AOP `UpdateAuditAspect` write-logging aspect (commit `7f9cbe3`).
 
@@ -55,11 +55,12 @@ A correlation-id filter (`common/config/CorrelationIdFilter.java`) previously re
 ## Dependencies added
 
 - `org.projectlombok:lombok` — annotation processor wired into `maven-compiler-plugin` per the standard shape in `CLAUDE.md` §5.2 (entities: `@Getter + @Setter + @NoArgsConstructor(PROTECTED)`) and §6 / §18 (services / handlers: `@RequiredArgsConstructor`, `@Slf4j`).
+- `spring-boot-starter-flyway` (+ `org.flywaydb:flyway-database-postgresql`) — schema is Flyway-managed (`CLAUDE.md` §5.1); migrations live in `src/main/resources/db/migration/` and the current shape is documented in [02-database-schema.md](02-database-schema.md). The Boot 4.1 `spring-boot-starter-flyway` artifact is required (not bare `flyway-core`), because Boot 4 ships its auto-configurations in per-starter modules.
 - `spring-boot-starter-aspectj` — remains in the pom from the earlier AOP `UpdateAuditAspect`; that aspect was removed (commit `7f9cbe3`), so the dependency is currently unused and a candidate for removal.
 
 ## Configuration profiles
 
-`application.properties` defaults `spring.profiles.active=dev`; production activates `prod` via the `SPRING_PROFILES_ACTIVE` env var (see the Dockerfile and `.env.example`) — never activate more than one profile at a time (`CLAUDE.md` §4). `logback-spring.xml` applies uniformly across profiles; `logging.level.*` overrides in `application-<profile>.properties` still take effect.
+`application.properties` defaults `spring.profiles.active=dev`; production activates `prod` via the `SPRING_PROFILES_ACTIVE` env var (see the Dockerfile and `.env.example`) — never activate more than one profile at a time (`CLAUDE.md` §4). Schema is Flyway-managed in every profile: `spring.jpa.hibernate.ddl-auto` is `validate` in both `dev` and `prod` (`CLAUDE.md` §5.1), so Hibernate verifies but never mutates the schema. `logback-spring.xml` applies uniformly across profiles; `logging.level.*` overrides in `application-<profile>.properties` still take effect.
 
 ## Deployment / Docker
 
