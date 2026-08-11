@@ -19,13 +19,13 @@ import java.util.function.Function;
 @RequiredArgsConstructor
 public class JWTService {
 
-    @Value("JWT_SECRET}")
+    @Value("${jwt.secret}")
     private String jwtSecret;
 
-    @Value("JWT_TOKEN_EXPIRY_TIME}")
+    @Value("${jwt.token.expiry.time}")
     private String jwtExpireToken;
 
-    @Value("JWT_REFRESH_TOKEN_EXPIRY_TIME}")
+    @Value("${jwt.refresh.token.expiry.time}")
     private String jwtExpireRefreshToken;
 
     public String generateRefreshToken(String uid) {
