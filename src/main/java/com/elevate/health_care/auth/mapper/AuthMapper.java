@@ -1,19 +1,17 @@
 package com.elevate.health_care.auth.mapper;
 
-import com.elevate.health_care.auth.entity.AppUser;
 import com.elevate.health_care.auth.dto.response.AuthResponse;
 import com.elevate.health_care.auth.dto.response.AuthUserResponse;
-import org.springframework.stereotype.Component;
+import com.elevate.health_care.auth.entity.AppUser;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
 
-@Component
-public class AuthMapper {
+@Mapper(componentModel = "spring")
+public interface AuthMapper {
 
-    public AuthResponse toAuthResponse(AppUser user, String accessToken, String refreshToken, long expiresIn) {
-        return new AuthResponse(
-                accessToken,
-                refreshToken,
-                "Bearer",
-                expiresIn,
-                new AuthUserResponse(user.getId(), user.getName(), user.getEmail(), user.getPhone(), user.getRoles()));
-    }
+    @Mapping(target = "tokenType", constant = "Bearer")
+    @Mapping(target = "user", source = "user")
+    AuthResponse toAuthResponse(AppUser user, String accessToken, String refreshToken, long expiresIn);
+
+    AuthUserResponse toUserResponse(AppUser user);
 }

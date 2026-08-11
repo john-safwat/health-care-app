@@ -1,26 +1,16 @@
 package com.elevate.health_care.patient.mapper;
 
-import com.elevate.health_care.auth.entity.AppUser;
 import com.elevate.health_care.patient.dto.response.PatientResponse;
 import com.elevate.health_care.patient.entity.Patient;
-import org.springframework.stereotype.Component;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
 
-@Component
-public class PatientMapper {
+@Mapper(componentModel = "spring")
+public interface PatientMapper {
 
-    public PatientResponse toResponse(Patient patient) {
-        AppUser user = patient.getUser();
-        return new PatientResponse(
-                patient.getId(),
-                user.getId(),
-                user.getName(),
-                user.getEmail(),
-                user.getPhone(),
-                patient.getDateOfBirth(),
-                patient.getGender(),
-                patient.getAddress(),
-                patient.getInsuranceProvider(),
-                patient.getPolicyNumber(),
-                patient.getMedicalHistory());
-    }
+    @Mapping(target = "userId", source = "user.id")
+    @Mapping(target = "name", source = "user.name")
+    @Mapping(target = "email", source = "user.email")
+    @Mapping(target = "phone", source = "user.phone")
+    PatientResponse toResponse(Patient patient);
 }
