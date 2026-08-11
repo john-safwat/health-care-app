@@ -136,7 +136,13 @@ Errors: `401` (missing/invalid bearer token), `404` (no profile for the account)
 
 ## PUT /api/v1/patients/me — update own profile
 
-Protected (Bearer access token required). Full-replace (`PUT`) semantics: **omitted fields are cleared to `null`** (use `PATCH` later if partial-update semantics are ever needed). All fields are optional in the payload:
+Protected (Bearer access token required). **Full-replace (`PUT`) semantics — this is NOT a partial update.**
+
+> **Read this before consuming the endpoint.** `PUT` replaces the **entire** profile: any field you omit (or set to `null`) is **cleared** on the server. To update one field without touching the others, you must **send every field you want to keep** along with the change. Example: to change only `address`, send the full current profile with the new `address` — sending `{"address": "..."}` alone wipes `dateOfBirth`, `gender`, `insuranceProvider`, `policyNumber`, and `medicalHistory`.
+>
+> If the mobile/web team needs true partial updates (e.g. "change just the address"), that is a separate **`PATCH`** endpoint — not planned yet. Raise it when the requirement is real; until then treat `PUT /v1/patients/me` as full-replace only.
+
+All fields are optional in the payload (optional = each may be omitted, but omitting one clears it):
 
 ```json
 {
