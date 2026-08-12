@@ -1,6 +1,6 @@
-package com.elevate.health_care.doctor.repository;
+package com.elevate.health_care.specialty.repository;
 
-import com.elevate.health_care.doctor.entity.Specialty;
+import com.elevate.health_care.specialty.entity.Specialty;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;

@@ -13,16 +13,22 @@ stays public-read to any authenticated user. This is the first `ADMIN`-gated
 endpoint surface in the project (previously the only role gate was
 `DOCTOR` on the doctor self-management endpoints).
 
+> **Follow-up (same day):** all `specialty` classes were later extracted from the
+> `doctor/` package into their own top-level feature package
+> `com.elevate.health_care.specialty` (see
+> [2026-08-12_specialty-feature-package.md](2026-08-12_specialty-feature-package.md)).
+> The paths below reflect the current (`specialty/`) location.
+
 ## Files changed
 
-- `src/main/java/com/elevate/health_care/doctor/dto/request/SpecialtyRequest.java` — **new** request record (`@NotBlank @Size(max = 255) name`).
-- `src/main/java/com/elevate/health_care/doctor/service/SpecialtyService.java` — **new** interface (`list` / `create` / `update` / `delete`).
-- `src/main/java/com/elevate/health_care/doctor/service/SpecialtyServiceImpl.java` — **new** implementation.
-- `src/main/java/com/elevate/health_care/doctor/mapper/SpecialtyMapper.java` — added MapStruct `toEntity(SpecialtyRequest)` and `applyUpdate(@MappingTarget, SpecialtyRequest)` (id + audit columns ignored).
-- `src/main/java/com/elevate/health_care/doctor/controller/SpecialtyController.java` — now delegates to `SpecialtyService` (list no longer sorts in the controller); added `POST`, `PUT /{id}`, `DELETE /{id}`, all `@PreAuthorize("hasRole('ADMIN')")`.
+- `src/main/java/com/elevate/health_care/specialty/dto/request/SpecialtyRequest.java` — **new** request record (`@NotBlank @Size(max = 255) name`).
+- `src/main/java/com/elevate/health_care/specialty/service/SpecialtyService.java` — **new** interface (`list` / `create` / `update` / `delete`).
+- `src/main/java/com/elevate/health_care/specialty/service/SpecialtyServiceImpl.java` — **new** implementation.
+- `src/main/java/com/elevate/health_care/specialty/mapper/SpecialtyMapper.java` — added MapStruct `toEntity(SpecialtyRequest)` and `applyUpdate(@MappingTarget, SpecialtyRequest)` (id + audit columns ignored).
+- `src/main/java/com/elevate/health_care/specialty/controller/SpecialtyController.java` — now delegates to `SpecialtyService` (list no longer sorts in the controller); added `POST`, `PUT /{id}`, `DELETE /{id}`, all `@PreAuthorize("hasRole('ADMIN')")`.
 - `src/main/java/com/elevate/health_care/common/i18n/MessageKeys.java` — added `SPECIALTY_CREATED`, `SPECIALTY_UPDATED`, `ERROR_SPECIALTY_ALREADY_EXISTS`, `ERROR_SPECIALTY_IN_USE`.
 - `src/main/resources/i18n/messages.properties`, `messages_en.properties`, `messages_ar.properties` — the same four keys in all three bundles.
-- `src/test/java/com/elevate/health_care/doctor/SpecialtyFlowIntegrationTest.java` — **new** Testcontainers test (10 cases, see below).
+- `src/test/java/com/elevate/health_care/specialty/SpecialtyFlowIntegrationTest.java` — **new** Testcontainers test (10 cases, see below).
 - `docs/03-api-reference.md`, `docs/04-security.md`, `docs/02-database-schema.md`, `docs/05-localization.md` — updated for the new endpoints/keys.
 
 ## API changes

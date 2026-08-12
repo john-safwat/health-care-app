@@ -1,7 +1,7 @@
-package com.elevate.health_care.doctor.service;
+package com.elevate.health_care.specialty.service;
 
-import com.elevate.health_care.doctor.dto.request.SpecialtyRequest;
-import com.elevate.health_care.doctor.dto.response.SpecialtyResponse;
+import com.elevate.health_care.specialty.dto.request.SpecialtyRequest;
+import com.elevate.health_care.specialty.dto.response.SpecialtyResponse;
 import java.util.List;
 import java.util.UUID;
 

@@ -1,9 +1,9 @@
-package com.elevate.health_care.doctor;
+package com.elevate.health_care.specialty;
 
 import com.elevate.health_care.auth.entity.AppUser;
 import com.elevate.health_care.auth.enums.UserRoles;
 import com.elevate.health_care.auth.repository.AuthRepository;
-import com.elevate.health_care.doctor.repository.SpecialtyRepository;
+import com.elevate.health_care.specialty.repository.SpecialtyRepository;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;

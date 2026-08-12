@@ -1,4 +1,4 @@
-package com.elevate.health_care.doctor.dto.response;
+package com.elevate.health_care.specialty.dto.response;
 
 import java.util.UUID;
 

@@ -1,8 +1,8 @@
-package com.elevate.health_care.doctor.mapper;
+package com.elevate.health_care.specialty.mapper;
 
-import com.elevate.health_care.doctor.dto.request.SpecialtyRequest;
-import com.elevate.health_care.doctor.dto.response.SpecialtyResponse;
-import com.elevate.health_care.doctor.entity.Specialty;
+import com.elevate.health_care.specialty.dto.request.SpecialtyRequest;
+import com.elevate.health_care.specialty.dto.response.SpecialtyResponse;
+import com.elevate.health_care.specialty.entity.Specialty;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.MappingTarget;

@@ -1,4 +1,4 @@
-package com.elevate.health_care.doctor.entity;
+package com.elevate.health_care.specialty.entity;
 
 import com.elevate.health_care.common.base.BaseEntity;
 import jakarta.persistence.Column;

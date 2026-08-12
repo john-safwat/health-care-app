@@ -1,10 +1,10 @@
-package com.elevate.health_care.doctor.controller;
+package com.elevate.health_care.specialty.controller;
 
 import com.elevate.health_care.common.i18n.MessageKeys;
 import com.elevate.health_care.common.respose.BaseResponseBody;
-import com.elevate.health_care.doctor.dto.request.SpecialtyRequest;
-import com.elevate.health_care.doctor.dto.response.SpecialtyResponse;
-import com.elevate.health_care.doctor.service.SpecialtyService;
+import com.elevate.health_care.specialty.dto.request.SpecialtyRequest;
+import com.elevate.health_care.specialty.dto.response.SpecialtyResponse;
+import com.elevate.health_care.specialty.service.SpecialtyService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;

@@ -1,13 +1,13 @@
-package com.elevate.health_care.doctor.service;
+package com.elevate.health_care.specialty.service;
 
 import com.elevate.health_care.common.exception.DuplicateResourceException;
 import com.elevate.health_care.common.exception.EntityNotFoundException;
 import com.elevate.health_care.common.i18n.MessageKeys;
-import com.elevate.health_care.doctor.dto.request.SpecialtyRequest;
-import com.elevate.health_care.doctor.dto.response.SpecialtyResponse;
-import com.elevate.health_care.doctor.entity.Specialty;
-import com.elevate.health_care.doctor.mapper.SpecialtyMapper;
-import com.elevate.health_care.doctor.repository.SpecialtyRepository;
+import com.elevate.health_care.specialty.dto.request.SpecialtyRequest;
+import com.elevate.health_care.specialty.dto.response.SpecialtyResponse;
+import com.elevate.health_care.specialty.entity.Specialty;
+import com.elevate.health_care.specialty.mapper.SpecialtyMapper;
+import com.elevate.health_care.specialty.repository.SpecialtyRepository;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;

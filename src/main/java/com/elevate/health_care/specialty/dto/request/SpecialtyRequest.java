@@ -1,4 +1,4 @@
-package com.elevate.health_care.doctor.dto.request;
+package com.elevate.health_care.specialty.dto.request;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;

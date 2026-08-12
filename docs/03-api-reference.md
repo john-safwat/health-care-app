@@ -171,7 +171,7 @@ Errors: `400` (validation), `401` (missing/invalid bearer token), `404` (no prof
 
 ## Doctor & specialty
 
-The `doctor` feature manages doctor profiles, weekly availability and the public search/browse directory. Self-management endpoints (`/v1/doctors/me*`) require a **`DOCTOR`-role** account; search/browse is **public-read to any authenticated user**. Specialties are read by any authenticated user but **written only by an `ADMIN`** (the first `ADMIN`-gated endpoints).
+The `doctor` feature (`doctor/`) manages doctor profiles, weekly availability and the public search/browse directory. The `specialty` feature (`specialty/`) owns the `specialty` reference data that powers the doctor-search filter — it is a separate top-level feature package at the same level as `doctor`. Self-management endpoints (`/v1/doctors/me*`) require a **`DOCTOR`-role** account; search/browse is **public-read to any authenticated user**. Specialties are read by any authenticated user but **written only by an `ADMIN`** (the first `ADMIN`-gated endpoints).
 
 > **DOCTOR accounts are not self-service** — self-signup creates `PATIENT` only (see `auth` above). A `DOCTOR` account must already exist (admin-provisioning flow not yet built) before the self-management endpoints can be used; the search/browse endpoints work with any account, including a `PATIENT`.
 

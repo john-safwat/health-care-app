@@ -1,6 +1,7 @@
 package com.elevate.health_care.doctor.dto.response;
 
 import com.elevate.health_care.common.enums.Gender;
+import com.elevate.health_care.specialty.dto.response.SpecialtyResponse;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;

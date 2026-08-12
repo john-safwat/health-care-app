@@ -3,6 +3,7 @@ package com.elevate.health_care.doctor.entity;
 import com.elevate.health_care.auth.entity.AppUser;
 import com.elevate.health_care.common.base.BaseEntity;
 import com.elevate.health_care.common.enums.Gender;
+import com.elevate.health_care.specialty.entity.Specialty;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
