@@ -18,6 +18,7 @@ public interface DoctorRepository extends JpaRepository<Doctor, UUID>, JpaSpecif
      * {@code Optional<Doctor>} by the owning account; always consulted together
      * with the authenticated principal (never a caller-supplied id).
      */
+    @EntityGraph(attributePaths = {"user", "specialties", "availability"})
     Optional<Doctor> findByUserId(UUID userId);
 
     /**
@@ -26,6 +27,6 @@ public interface DoctorRepository extends JpaRepository<Doctor, UUID>, JpaSpecif
      * ({@code DoctorSummaryResponse}) so listing N doctors does not trigger
      * N+1 lazy loads ({@code CLAUDE.md} §5.4/§16).
      */
-    @EntityGraph(attributePaths = {"user", "specialties"})
+    @EntityGraph(attributePaths = {"user"})
     Page<Doctor> findAll(Specification<Doctor> spec, Pageable pageable);
 }
