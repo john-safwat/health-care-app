@@ -82,9 +82,24 @@ Entity: `features/admin/entity/AdminProfile.java`. PK shared via `@MapsId`.
 | `department` | varchar | |
 | `permissionsLevel` | varchar | |
 
+### `refresh_tokens` — issued-refresh-token revocation store
+Entity: `features/auth/enitity/RefreshToken.java`. `@ManyToOne` (unidirectional — no back-reference collection on `AppUser`) to `users`.
+
+| column | type | notes |
+| --- | --- | --- |
+| `id` | uuid PK | generated |
+| `user_id` | uuid FK → `users.id`, not null | |
+| `token_hash` | varchar(64), **unique**, not null | SHA-256 + Base64 of the JWT refresh token string — the raw token is never stored (same rationale as password hashing) |
+| `expires_at` | timestamptz, not null | copied from the JWT's own `exp` claim at issuance, for a future cleanup job — not itself re-checked at validation time (the JWT's own signature+expiry check is authoritative there) |
+| `revoked` | boolean, not null, default `false` | set `true` on rotation (`/refresh`), explicit `/logout`, or left `false` until then |
+| `created_at` | timestamptz, not null | `@CreationTimestamp` |
+
+One row is inserted every time a token pair is minted (login, any `register*`, or a successful `/refresh`); rotating a refresh token flips the presented row's `revoked` to `true` rather than deleting it (so reuse of an already-rotated token can be detected and rejected — see `AuthServiceImpl.refreshToken`). No scheduled cleanup job exists yet — rows accumulate indefinitely; purging expired/revoked rows is a known follow-up.
+
 ## Notes
 
-- All profile aggregates share their PK with `users` via `@MapsId`; registration persists the `AppUser` first (which assigns the UUID), then the profile, which copies that id (`features/auth/service/AuthService.java`).
+- All profile aggregates share their PK with `users` via `@MapsId`; registration persists the `AppUser` first (which assigns the UUID), then the profile, which copies that id (`features/auth/service/AuthServiceImpl.java`).
 - `@MapsId` one-to-one associations default to `LAZY` (`CLAUDE.md` §5.2).
-- The `users.email` / `users.phone` unique constraints are the authority for duplicate-registration detection — `AuthService` catches `DataIntegrityViolationException` and rethrows a typed domain exception rather than pre-checking with a SELECT (`CLAUDE.md` §10).
+- The `users.email` / `users.phone` unique constraints are the authority for duplicate-registration detection — `AuthServiceImpl` catches `DataIntegrityViolationException` and rethrows a typed domain exception rather than pre-checking with a SELECT (`CLAUDE.md` §10).
 - Identity equality on every entity is by database `id` only (no `@Data` on entities — `CLAUDE.md` §5.2).
+- `refresh_tokens` was added the same way every other table in this project was — via Hibernate `ddl-auto`, no Flyway migration. Introducing Flyway now would mean hand-writing a baseline migration reproducing every existing table (a much larger, higher-risk change than this table); tracked as a follow-up, not bundled here.

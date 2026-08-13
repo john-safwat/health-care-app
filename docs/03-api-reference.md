@@ -2,9 +2,45 @@
 
 All endpoints are versioned under `/api/v1`. Every response body is a `BaseResponseBody` envelope (`code`/`status`/`message`/`data` on success, `code`/`status`/`message`/`errors` on failure) — see [01-project-overview.md](01-project-overview.md). `204` responses have no body, per HTTP semantics.
 
-Every endpoint below requires a valid `Authorization: Bearer <jwt>` header (`SecurityConfig`'s `.anyRequest().authenticated()`) **and** the listed role (`@PreAuthorize`, enforced via `@EnableMethodSecurity` — see [04-security.md](04-security.md)). There is no `AuthController` yet (no register/login/refresh endpoints), so these routes are not currently reachable end-to-end — see Known gaps in [04-security.md](04-security.md).
+**Note on `/api` prefix:** `server.servlet.context-path=/api` (`application.properties`) already prefixes every mapping — every `@RequestMapping`/`@GetMapping`/etc. in the controllers is written *without* `/api` (e.g. `@RequestMapping("/v1/patients")`), and the container adds it back. This reference always shows the effective, client-facing path (with `/api`), matching what a caller actually requests.
 
-`{id}` path variables are opaque UUIDs — never PHI (CLAUDE.md §11).
+Every endpoint except those under **Auth** requires a valid `Authorization: Bearer <jwt>` header (`SecurityConfig`'s `.anyRequest().authenticated()`) **and** the listed role (`@PreAuthorize`, enforced via `@EnableMethodSecurity` — see [04-security.md](04-security.md)).
+
+`{id}` path variables are opaque UUIDs — never PHI (CLAUDE.md §11). Every DTO below carries `@Size`/element/list-length bounds beyond what's shown here (anti-abuse caps, not business rules) — see the DTO source in `features/*/dto/` for the exact numbers; this reference lists only presence/type/business constraints.
+
+## Auth (`features/auth/`)
+
+No role required except where noted — `login`, `refresh`, `logout`, `register/patient`, and `register/doctor` are public (`SecurityConstants.publicApis()`); `register/clinic-admin` and `register/admin` require an authenticated `ADMIN` (`@PreAuthorize`, per-method — not self-service).
+
+| Method | Path | Request body | Response body | Status | Role |
+|---|---|---|---|---|---|
+| POST | `/api/v1/auth/login` | `LoginRequest` | `AuthResponse` | 200 | — |
+| POST | `/api/v1/auth/refresh` | `RefreshTokenRequest` | `AuthResponse` | 200 | — |
+| POST | `/api/v1/auth/logout` | `RefreshTokenRequest` | — | 204 | — |
+| POST | `/api/v1/auth/register/patient` | `RegisterPatientRequest` | `AuthResponse` | 201 (`Location: /api/v1/patients/me`) | — |
+| POST | `/api/v1/auth/register/doctor` | `RegisterDoctorRequest` | `AuthResponse` | 201 (`Location: /api/v1/doctors/me`) | — |
+| POST | `/api/v1/auth/register/clinic-admin` | `RegisterClinicAdminRequest` | `AuthResponse` | 201 | `ADMIN` |
+| POST | `/api/v1/auth/register/admin` | `RegisterAdminRequest` | `AuthResponse` | 201 (`Location: /api/v1/admins/me`) | `ADMIN` |
+
+```
+AuthResponse(userId, email, name, roles: Set<UserRoles>, accessToken, refreshToken)
+LoginRequest(email: @NotBlank @Email, password: @NotBlank @Size(max=72))
+RefreshTokenRequest(refreshToken: @NotBlank)
+
+RegisterPatientRequest(name, email, phone, password: @SecurePassword, dob: @Past, allergies: List<String>)
+RegisterDoctorRequest(name, email, phone, password, bio, specialties: List<String>,
+                       pricePerVisit: @NotNull @Positive @Digits(8,2),
+                       credentials: @NotEmpty List<CredentialInput{title: @NotBlank, issuer, year: @Min(1900)}>)
+RegisterClinicAdminRequest(name, email, phone, password, permissionsLevel: @NotBlank)
+RegisterAdminRequest(name, email, phone, password, department: @NotBlank, permissionsLevel: @NotBlank)
+```
+
+- `accessToken` — short-lived JWT, sent as `Authorization: Bearer <accessToken>` on every other endpoint.
+- `refreshToken` — longer-lived JWT, used only against `/refresh`; tracked server-side (`RefreshToken` entity, see [02-database-schema.md](02-database-schema.md)) so it can be revoked before its natural expiry.
+- `/refresh` **rotates**: the presented refresh token is revoked and a new access+refresh pair is minted and returned. Presenting an already-rotated (or unknown/logged-out) refresh token a second time is rejected as reuse — `InvalidCredentialsException` (401), same as any other failed auth.
+- `/logout` revokes the presented refresh token. Idempotent — an unknown or already-revoked token is not an error, still 204.
+- `password` on `LoginRequest` is capped at 72 chars but not run through the full `@SecurePassword` complexity/HIBP policy — a stored password may predate that policy and must still authenticate.
+- `SecurePassword` (registration DTOs) additionally caps length at 72 chars (`BCryptPasswordEncoder`'s hard hashing limit) and runs the HIBP-compromise check — see [04-security.md](04-security.md).
 
 ## Patient (`features/patient/`)
 
@@ -82,7 +118,8 @@ Every handled exception maps to a `BaseResponseBody.Fail` envelope via `HealthCa
 
 ## Not built yet (tracked, out of scope of this pass)
 
-- `AuthController` — no HTTP entry point for `AuthServiceImpl.login`/`register*` (see [04-security.md](04-security.md) Known gaps).
-- A `ClinicAdminProfile` controller/DTOs.
+- A `ClinicAdminProfile` controller/DTOs (no `/register/clinic-admin` counterpart profile endpoint — the registration endpoint exists, but there's nowhere to `GET`/`PATCH` the resulting profile yet).
 - Admin browsing/managing *other* users' profiles (list/search patients, doctors, …) — a platform-console feature, not "the admin's own profile."
 - A public "browse doctors" endpoint (e.g. for a patient booking an appointment) — belongs to a future `appointment` feature.
+- Refresh-token cleanup — revoked/expired `refresh_tokens` rows are never purged (no scheduled job).
+- "Revoke all sessions" (bulk-revoke every refresh token for a user) — `/logout` only revokes the one presented token.
