@@ -12,6 +12,7 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import lombok.Getter;
@@ -57,6 +58,29 @@ public class PatientProfile {
 
     @OneToMany(mappedBy = "patient", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Dependent> dependents;
+
+    /**
+     * Adds a dependent and keeps both sides of the bidirectional association in sync
+     * (CLAUDE.md §5.2) — never call {@code dependent.setPatient(...)} directly.
+     */
+    public void addDependent(Dependent dependent) {
+        if (dependents == null) {
+            dependents = new ArrayList<>();
+        }
+        dependents.add(dependent);
+        dependent.setPatient(this);
+    }
+
+    /**
+     * Removes a dependent and clears the back-reference; {@code orphanRemoval = true} on
+     * {@link #dependents} deletes the row on flush.
+     */
+    public void removeDependent(Dependent dependent) {
+        if (dependents != null) {
+            dependents.remove(dependent);
+        }
+        dependent.setPatient(null);
+    }
 
     @Override
     public boolean equals(Object o) {
