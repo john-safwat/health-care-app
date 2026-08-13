@@ -12,6 +12,11 @@ import org.springframework.security.authentication.password.CompromisedPasswordD
 /**
  * Validates a {@link SecurePassword}-annotated field:
  * <ol>
+ *   <li><b>Max length</b> — {@code <= 72} characters, the hard limit
+ *       {@code BCryptPasswordEncoder} enforces on the raw password at hash time (it throws
+ *       {@code IllegalArgumentException} beyond that). Checked first, before complexity, so an
+ *       oversized password fails validation (400) instead of the encoder throwing later (500).
+ *       Failure uses {@code {validation.password.tooLong}}.</li>
  *   <li><b>Complexity</b> — length {@code >= 10} and at least one upper-case, one lower-case,
  *       one digit, and one non-alphanumeric character. Failure uses the constraint's default
  *       message {@code {validation.password.weak}}.</li>
@@ -38,6 +43,10 @@ import org.springframework.security.authentication.password.CompromisedPasswordD
 public class SecurePasswordValidator implements ConstraintValidator<SecurePassword, CharSequence> {
 
     private static final int MIN_LENGTH = 10;
+    // BCryptPasswordEncoder rejects (IllegalArgumentException) any raw password over 72 bytes at
+    // encode() time — reject it here first so an oversized password fails validation cleanly
+    // (400) instead of the encoder throwing further into the registration flow (500).
+    private static final int MAX_LENGTH = 72;
 
     private final CompromisedPasswordChecker compromisedPasswordChecker;
     private final PasswordPolicyProperties passwordPolicy;
@@ -49,6 +58,13 @@ public class SecurePasswordValidator implements ConstraintValidator<SecurePasswo
             return true;
         }
         String password = value.toString();
+
+        if (password.length() > MAX_LENGTH) {
+            context.disableDefaultConstraintViolation();
+            context.buildConstraintViolationWithTemplate("{" + MessageKeys.VALIDATION_PASSWORD_TOO_LONG + "}")
+                    .addConstraintViolation();
+            return false;
+        }
 
         if (!meetsComplexity(password)) {
             // Default constraint violation (message {validation.password.weak}) is used.

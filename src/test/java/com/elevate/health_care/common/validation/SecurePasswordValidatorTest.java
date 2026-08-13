@@ -66,6 +66,19 @@ class SecurePasswordValidatorTest {
     }
 
     @Test
+    void tooLongPassword_isRejectedWithoutCallingHibp() {
+        // 110 chars, well past BCrypt's 72-byte hash-time limit, even though it "looks" complex.
+        String tooLong = "A1!aaaaaaaa".repeat(10);
+
+        boolean valid = validator.isValid(tooLong, context);
+
+        assertFalse(valid);
+        verify(compromisedPasswordChecker, never()).check(anyString());
+        verify(context).disableDefaultConstraintViolation();
+        verify(context).buildConstraintViolationWithTemplate("{validation.password.tooLong}");
+    }
+
+    @Test
     void strongUniquePassword_isAccepted() {
         when(compromisedPasswordChecker.check(anyString()))
                 .thenReturn(new CompromisedPasswordDecision(false));
