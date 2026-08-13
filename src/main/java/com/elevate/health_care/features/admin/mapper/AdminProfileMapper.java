@@ -3,24 +3,22 @@ package com.elevate.health_care.features.admin.mapper;
 import com.elevate.health_care.features.admin.dto.AdminProfileResponse;
 import com.elevate.health_care.features.admin.dto.AdminProfileUpdateRequest;
 import com.elevate.health_care.features.admin.entity.AdminProfile;
-import org.springframework.stereotype.Component;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
+import org.mapstruct.MappingTarget;
 
-/** Hand-written {@code AdminProfile} Entity &lt;-&gt; DTO mapper (CLAUDE.md §6). */
-@Component
-public class AdminProfileMapper {
+/** MapStruct {@code AdminProfile} Entity &lt;-&gt; DTO mapper (CLAUDE.md §6). */
+@Mapper(componentModel = "spring")
+public interface AdminProfileMapper {
 
-    public AdminProfileResponse toResponse(AdminProfile profile) {
-        return new AdminProfileResponse(
-                profile.getId(),
-                profile.getUser().getName(),
-                profile.getUser().getEmail(),
-                profile.getUser().getPhone(),
-                profile.getDepartment(),
-                profile.getPermissionsLevel());
-    }
+    @Mapping(target = "name", source = "user.name")
+    @Mapping(target = "email", source = "user.email")
+    @Mapping(target = "phone", source = "user.phone")
+    AdminProfileResponse toResponse(AdminProfile profile);
 
     /** Mutates the update-eligible fields of {@code profile} in place from {@code request}. */
-    public void applyUpdate(AdminProfile profile, AdminProfileUpdateRequest request) {
-        profile.setDepartment(request.department());
-    }
+    @Mapping(target = "id", ignore = true)
+    @Mapping(target = "user", ignore = true)
+    @Mapping(target = "permissionsLevel", ignore = true)
+    void applyUpdate(@MappingTarget AdminProfile profile, AdminProfileUpdateRequest request);
 }

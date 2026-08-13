@@ -10,68 +10,42 @@ import com.elevate.health_care.features.patient.entity.Dependent;
 import com.elevate.health_care.features.patient.entity.InsurancePlan;
 import com.elevate.health_care.features.patient.entity.PatientProfile;
 import java.util.List;
-import org.springframework.stereotype.Component;
+import org.mapstruct.IterableMapping;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
+import org.mapstruct.MappingTarget;
+import org.mapstruct.NullValueMappingStrategy;
 
-/** Hand-written {@code PatientProfile} Entity &lt;-&gt; DTO mapper (CLAUDE.md §6). */
-@Component
-public class PatientProfileMapper {
+/** MapStruct {@code PatientProfile} Entity &lt;-&gt; DTO mapper (CLAUDE.md §6). */
+@Mapper(componentModel = "spring")
+public interface PatientProfileMapper {
 
-    public PatientProfileResponse toResponse(PatientProfile profile) {
-        List<DependentResponse> dependents = profile.getDependents() == null
-                ? List.of()
-                : profile.getDependents().stream().map(this::toDependentResponse).toList();
-        return new PatientProfileResponse(
-                profile.getId(),
-                profile.getUser().getName(),
-                profile.getUser().getEmail(),
-                profile.getUser().getPhone(),
-                profile.getDob(),
-                profile.getAllergies(),
-                toInsuranceResponse(profile.getInsurance()),
-                dependents);
-    }
+    @Mapping(target = "name", source = "user.name")
+    @Mapping(target = "email", source = "user.email")
+    @Mapping(target = "phone", source = "user.phone")
+    PatientProfileResponse toResponse(PatientProfile profile);
 
     /** Mutates the update-eligible fields of {@code profile} in place from {@code request}. */
-    public void applyUpdate(PatientProfile profile, PatientProfileUpdateRequest request) {
-        profile.setDob(request.dob());
-        profile.setAllergies(request.allergies());
-        profile.setInsurance(toInsurancePlan(request.insurance()));
-    }
+    @Mapping(target = "id", ignore = true)
+    @Mapping(target = "user", ignore = true)
+    @Mapping(target = "dependents", ignore = true)
+    void applyUpdate(@MappingTarget PatientProfile profile, PatientProfileUpdateRequest request);
 
-    public DependentResponse toDependentResponse(Dependent dependent) {
-        return new DependentResponse(
-                dependent.getId(), dependent.getName(), dependent.getDob(), dependent.getRelationship());
-    }
+    DependentResponse toDependentResponse(Dependent dependent);
 
-    public Dependent toDependentEntity(DependentRequest request) {
-        Dependent dependent = new Dependent();
-        applyDependentUpdate(dependent, request);
-        return dependent;
-    }
+    /** Null source list -&gt; empty response list, matching the previous hand-written behavior. */
+    @IterableMapping(nullValueMappingStrategy = NullValueMappingStrategy.RETURN_DEFAULT)
+    List<DependentResponse> toDependentResponseList(List<Dependent> dependents);
 
-    public void applyDependentUpdate(Dependent dependent, DependentRequest request) {
-        dependent.setName(request.name());
-        dependent.setDob(request.dob());
-        dependent.setRelationship(request.relationship());
-    }
+    @Mapping(target = "id", ignore = true)
+    @Mapping(target = "patient", ignore = true)
+    Dependent toDependentEntity(DependentRequest request);
 
-    private InsuranceResponse toInsuranceResponse(InsurancePlan plan) {
-        if (plan == null) {
-            return null;
-        }
-        return new InsuranceResponse(
-                plan.getProviderName(), plan.getPolicyNumber(), plan.getGroupNumber(), plan.getValidUntil());
-    }
+    @Mapping(target = "id", ignore = true)
+    @Mapping(target = "patient", ignore = true)
+    void applyDependentUpdate(@MappingTarget Dependent dependent, DependentRequest request);
 
-    private InsurancePlan toInsurancePlan(InsuranceRequest request) {
-        if (request == null) {
-            return null;
-        }
-        InsurancePlan plan = new InsurancePlan();
-        plan.setProviderName(request.providerName());
-        plan.setPolicyNumber(request.policyNumber());
-        plan.setGroupNumber(request.groupNumber());
-        plan.setValidUntil(request.validUntil());
-        return plan;
-    }
+    InsuranceResponse toInsuranceResponse(InsurancePlan plan);
+
+    InsurancePlan toInsurancePlan(InsuranceRequest request);
 }

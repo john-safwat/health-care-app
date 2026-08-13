@@ -7,44 +7,34 @@ import com.elevate.health_care.features.doctor.dto.DoctorProfileUpdateRequest;
 import com.elevate.health_care.features.doctor.entity.Credential;
 import com.elevate.health_care.features.doctor.entity.DoctorProfile;
 import java.util.List;
-import org.springframework.stereotype.Component;
+import org.mapstruct.IterableMapping;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
+import org.mapstruct.MappingTarget;
+import org.mapstruct.NullValueMappingStrategy;
 
-/** Hand-written {@code DoctorProfile} Entity &lt;-&gt; DTO mapper (CLAUDE.md §6). */
-@Component
-public class DoctorProfileMapper {
+/** MapStruct {@code DoctorProfile} Entity &lt;-&gt; DTO mapper (CLAUDE.md §6). */
+@Mapper(componentModel = "spring")
+public interface DoctorProfileMapper {
 
-    public DoctorProfileResponse toResponse(DoctorProfile profile) {
-        List<CredentialResponse> credentials = profile.getCredentials() == null
-                ? List.of()
-                : profile.getCredentials().stream().map(this::toCredentialResponse).toList();
-        return new DoctorProfileResponse(
-                profile.getId(),
-                profile.getUser().getName(),
-                profile.getUser().getEmail(),
-                profile.getUser().getPhone(),
-                profile.getBio(),
-                profile.getSpecialties(),
-                profile.getPricePerVisit(),
-                credentials);
-    }
+    @Mapping(target = "name", source = "user.name")
+    @Mapping(target = "email", source = "user.email")
+    @Mapping(target = "phone", source = "user.phone")
+    DoctorProfileResponse toResponse(DoctorProfile profile);
 
     /** Mutates the update-eligible fields of {@code profile} in place from {@code request}. */
-    public void applyUpdate(DoctorProfile profile, DoctorProfileUpdateRequest request) {
-        profile.setBio(request.bio());
-        profile.setSpecialties(request.specialties());
-        profile.setPricePerVisit(request.pricePerVisit());
-    }
+    @Mapping(target = "id", ignore = true)
+    @Mapping(target = "user", ignore = true)
+    @Mapping(target = "credentials", ignore = true)
+    void applyUpdate(@MappingTarget DoctorProfile profile, DoctorProfileUpdateRequest request);
 
-    public CredentialResponse toCredentialResponse(Credential credential) {
-        return new CredentialResponse(credential.getId(), credential.getTitle(), credential.getIssuer(),
-                credential.getYear());
-    }
+    CredentialResponse toCredentialResponse(Credential credential);
 
-    public Credential toCredentialEntity(CredentialRequest request) {
-        Credential credential = new Credential();
-        credential.setTitle(request.title());
-        credential.setIssuer(request.issuer());
-        credential.setYear(request.year());
-        return credential;
-    }
+    /** Null source list -&gt; empty response list, matching the previous hand-written behavior. */
+    @IterableMapping(nullValueMappingStrategy = NullValueMappingStrategy.RETURN_DEFAULT)
+    List<CredentialResponse> toCredentialResponseList(List<Credential> credentials);
+
+    @Mapping(target = "id", ignore = true)
+    @Mapping(target = "doctor", ignore = true)
+    Credential toCredentialEntity(CredentialRequest request);
 }
