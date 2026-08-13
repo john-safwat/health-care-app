@@ -11,11 +11,29 @@
 
 `AppUser.roles` is mapped with `@ElementCollection` + `@CollectionTable(name = "user_roles")` (fetched `EAGER` — roles back `getAuthorities()`, which the filter chain reads outside any `@Transactional` boundary, so `LAZY` risks a `LazyInitializationException`).
 
-**Not yet built:** no `AuthController` (register/login/refresh endpoints), so `JWTService.generateToken` has no caller yet and `AuthResponse` carries no token field (TODO). The **service layer has landed** — `features/auth/service/AuthService.java` (`login` + four `register*` methods); see "Registration & login service" below. No JWT-specific exception handling (see Known gaps below — an expired/malformed token currently surfaces as a 500, not a 401); no JSON `AuthenticationEntryPoint` for filter-level 401s (see "Filter-level 401" below).
+**Not yet built:** no `AuthController` (register/login/refresh endpoints), so `JWTService.generateToken` has no caller yet and `AuthResponse` carries no token field (TODO). The **service layer has landed** — `features/auth/service/AuthServiceImpl.java` (`login` + four `register*` methods, behind the `AuthService` interface — see below); see "Registration & login service" below. No JWT-specific exception handling (see Known gaps below — an expired/malformed token currently surfaces as a 500, not a 401); no JSON `AuthenticationEntryPoint` for filter-level 401s (see "Filter-level 401" below).
+
+## Method-level authorization (`@EnableMethodSecurity`)
+
+`common/config/SecurityConfig.java` carries `@EnableMethodSecurity` (Spring Security 6) so `@PreAuthorize`/`@PostAuthorize` on controllers and services are actually enforced — previously nothing in the codebase enabled it, so any such annotation would have silently been a no-op. The three new profile controllers (below) each carry a class-level `@PreAuthorize("hasRole('...')")` matching their feature's role.
+
+## Dependency Inversion: `AuthService` interface
+
+`features/auth/service/AuthService.java` is now an interface (`login`, `registerPatient`, `registerDoctor`, `registerClinicAdmin`, `registerAdmin`); `AuthServiceImpl` is its sole implementation. This closes a Dependency Inversion violation — previously the only concrete class in the codebase, callers had nothing to depend on but the implementation itself. Every new feature service (`PatientProfileService`, `DoctorProfileService`, `AdminProfileService` — see below) follows the same interface + `*Impl` shape from the start (CLAUDE.md §6).
+
+## Self-service profile controllers (patient / doctor / admin)
+
+`features/patient/PatientProfileController.java`, `features/doctor/DoctorProfileController.java`, and `features/admin/AdminProfileController.java` expose `GET`/`PATCH /api/v1/{resource}/me`, each gated by a class-level `@PreAuthorize("hasRole('PATIENT'|'DOCTOR'|'ADMIN')")`. `{resource}Id` is always read off the authenticated principal (`@AuthenticationPrincipal AppUser`, populated by `JWTAuthFilter`) — never a path/query parameter — so a caller can only ever reach their own profile; there is no id-based lookup of another user's profile. Full endpoint/DTO shapes are in [03-api-reference.md](03-api-reference.md).
+
+- **Patient** additionally exposes `POST`/`PATCH`/`DELETE /api/v1/patients/me/dependents/{dependentId}`. `AdminProfileUpdateRequest`/doctor and patient services never take a raw `Repository` id from the client for a mutation — dependents/credentials are looked up only inside the caller's own loaded aggregate (`PatientProfile.getDependents()` / `DoctorProfile.getCredentials()`), so a dependent/credential id belonging to a different patient/doctor resolves to `EntityNotFoundException` (404), not another user's data (no IDOR).
+- **Doctor** additionally exposes `POST /api/v1/doctors/me/credentials` and `DELETE .../credentials/{credentialId}`, with the same aggregate-scoped lookup.
+- **Admin** update DTO (`AdminProfileUpdateRequest`) deliberately **excludes** `permissionsLevel` — allowing an admin to self-edit their own permission level would be a privilege-escalation path. Changing it is left for a future admin-provisioning endpoint, consistent with `registerAdmin`/`registerClinicAdmin` already being non-self-service (below).
+
+`common/exception/EntityNotFoundException.java` (new) is thrown by every profile/sub-resource lookup and mapped to `404` (`error.entityNotFound`) by `HealthCareExceptionHandler`.
 
 ## Registration & login service
 
-`features/auth/service/AuthService.java` (`@Service`, `@RequiredArgsConstructor`) is the auth business layer:
+`features/auth/service/AuthServiceImpl.java` (`@Service`, `@RequiredArgsConstructor`, implements `AuthService`) is the auth business layer:
 
 - **`login(LoginRequest)`** delegates the credential check to the existing `AuthenticationManager` (backed by `AppAuthenticationProvider`) and returns an `AuthResponse` (`userId`/`email`/`name`/`roles`). Both failure modes — no such email and a wrong password — surface from the provider as the same `AuthenticationException`; `login` collapses them into a single `InvalidCredentialsException` (mapped to 401, `auth.invalidCredentials`) so a failed login never reveals which side failed.
 - **`registerPatient` / `registerDoctor` / `registerClinicAdmin` / `registerAdmin`** (each `@Transactional`) build an `AppUser` carrying a single-element `roles` set, persist it, then persist the linked `@MapsId` profile (`PatientProfile` / `DoctorProfile` / `ClinicAdminProfile` / `AdminProfile`). Email/phone uniqueness is enforced by the `users.email` / `users.phone` DB unique constraints — a `DataIntegrityViolationException` from the save is rethrown as `EmailAlreadyRegisteredException` / `PhoneAlreadyRegisteredException` (409); there is no pre-save SELECT.
@@ -65,7 +83,7 @@ A correlation-id filter (`common/config/CorrelationIdFilter.java`) previously as
 
 ## Known gaps (tracked, not yet addressed)
 
-- `SecurityFilterChain` now requires authentication (`.anyRequest().authenticated()`) for everything except `SecurityConstants.publicApis()`. `auth` has the JWT validation plumbing **and** the `AuthService` login/register service layer (2026-08-13), but still no `AuthController` to expose register/login/refresh endpoints or issue tokens; `registerClinicAdmin`/`registerAdmin` are not yet `@PreAuthorize`-gated (controller-layer, deferred).
+- `SecurityFilterChain` now requires authentication (`.anyRequest().authenticated()`) for everything except `SecurityConstants.publicApis()`. `auth` has the JWT validation plumbing **and** the `AuthService`/`AuthServiceImpl` login/register service layer, but still no `AuthController` to expose register/login/refresh endpoints or issue tokens — so the patient/doctor/admin profile controllers (this pass) have no way to actually be reached with a real token yet. `registerClinicAdmin`/`registerAdmin` are still not `@PreAuthorize`-gated (no controller exposes them at all).
 - No `RestAuthenticationEntryPoint` / `AccessDeniedHandler` — filter-level 401s and 403s still use Spring's default (empty body, no JSON envelope) instead of `BaseResponseBody.Fail`. See "Filter-level 401" above.
 - No JWT-specific exception handling — `jjwt` (`io.jsonwebtoken`) is now on the classpath (`pom.xml`), but `HealthCareExceptionHandler` has no handler for `ExpiredJwtException` / `JwtException` / `SignatureException`. `JWTAuthFilter` currently routes any exception from token parsing through `HandlerExceptionResolver`, which falls through to the generic `@ExceptionHandler(Exception.class)` — **an expired or tampered token today returns `500`, not `401`.**
 - No real `createdBy`/`updatedBy` actor attribution yet — `AuditorAwareImpl` returns the fixed `"System User"` until it reads `SecurityContextHolder`, which is now populated by `JWTAuthFilter` for authenticated requests — wiring `AuditorAwareImpl` to it is the remaining step.

@@ -10,7 +10,7 @@
 
 ## API
 
-- `03-api-reference.md` — endpoint reference (created on first endpoint work).
+- [03-api-reference.md](03-api-reference.md) — endpoint reference: patient/doctor/admin self-service profile controllers.
 
 ## Localization
 

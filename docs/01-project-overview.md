@@ -10,7 +10,7 @@ Feature-sliced packages under `com.elevate.health_care`:
 common/                 cross-cutting code shared by every feature
 ├── audit/              Spring Data JPA auditing — AuditorAwareImpl (createdBy/updatedBy)
 ├── base/               abstract @MappedSuperclass — BaseEntity (createdAt/updatedAt/createdBy/updatedBy)
-├── exception/          custom domain exceptions — InvalidCredentialsException, EmailAlreadyRegisteredException, PhoneAlreadyRegisteredException
+├── exception/          custom domain exceptions — InvalidCredentialsException, EmailAlreadyRegisteredException, PhoneAlreadyRegisteredException, EntityNotFoundException
 ├── exception_handler/  global @RestControllerAdvice — HealthCareExceptionHandler
 ├── respose/            response envelope — BaseResponseBody (sealed Success/Fail records + static factories + builders) + FieldError
 ├── i18n/               locale + message-key constants — SupportedLocales, MessageKeys
@@ -22,9 +22,11 @@ common/                 cross-cutting code shared by every feature
 
 Note: the `common/respose/` package directory is misspelled (should be `common/response/`). The typo is preserved in this conversion — renaming it touches every call site in the codebase and is tracked as a follow-up, not bundled here.
 
-`common/security/` holds the JWT authentication plumbing (`JWTService`, `JWTAuthFilter`, `AppAuthenticationProvider`, `SecurityConstants`); `common/config/SecurityConfig.java` wires it into the `SecurityFilterChain`. See [04-security.md](04-security.md) for the full picture.
+`common/security/` holds the JWT authentication plumbing (`JWTService`, `JWTAuthFilter`, `AppAuthenticationProvider`, `SecurityConstants`); `common/config/SecurityConfig.java` wires it into the `SecurityFilterChain` and, as of this pass, also carries `@EnableMethodSecurity` so `@PreAuthorize` on controllers/services is enforced. See [04-security.md](04-security.md) for the full picture.
 
-The first feature package, `features/auth/` (`AppUser` entity, `UserRoles` enum, `AuthRepository`, the `AuthService` login/register service and `dto/` request/response records), is consumed by `common/security/` for authentication. It has no controller yet (no register/login/refresh endpoints) — the service layer landed in the 2026-08-13 walkthrough; controllers come later. Alongside it, `features/patient/` (`PatientProfile` + supporting `InsurancePlan`/`Dependent`/`DependentRelationship`), `features/doctor/` (`DoctorProfile` + `Credential`), and `features/admin/` (`ClinicAdminProfile`, `AdminProfile`) have landed — each a `@MapsId` one-to-one with `AppUser`, persisted by `AuthService.register*`. `appointment`, `medical_record`, … remain unbuilt.
+The first feature package, `features/auth/` (`AppUser` entity, `UserRoles` enum, `AuthRepository`, the `AuthService` interface / `AuthServiceImpl` login/register service and `dto/` request/response records), is consumed by `common/security/` for authentication. `AuthService` was converted from a concrete class to an interface + `AuthServiceImpl` this pass so callers depend on the abstraction, not the implementation (CLAUDE.md §6, Dependency Inversion) — every service added since follows the same interface + `*Impl` shape from the start. `auth` still has no controller (no register/login/refresh endpoints) — the service layer landed in the 2026-08-13 walkthrough; a controller is still deferred.
+
+`features/patient/`, `features/doctor/`, and `features/admin/` each now have a full Controller → Service (interface) → ServiceImpl → Mapper → Repository stack for **self-service profile management**: `PatientProfileController`/`DoctorProfileController`/`AdminProfileController` expose `GET`/`PATCH /api/v1/{resource}/me` (plus dependent/credential sub-resource CRUD for patient/doctor respectively), each `@PreAuthorize`-gated to its own role. Full endpoint reference: [03-api-reference.md](03-api-reference.md); security rationale: [04-security.md](04-security.md). The underlying entities (`PatientProfile` + `InsurancePlan`/`Dependent`/`DependentRelationship`, `DoctorProfile` + `Credential`, `ClinicAdminProfile`/`AdminProfile`) are each a `@MapsId` one-to-one with `AppUser`, persisted by `AuthServiceImpl.register*`; `ClinicAdminProfile` has no controller yet. `appointment`, `medical_record`, … remain unbuilt.
 
 ## Cross-cutting infrastructure
 

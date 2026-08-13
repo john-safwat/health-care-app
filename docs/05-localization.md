@@ -24,6 +24,7 @@ Spring MVC's `DispatcherServlet` calls this resolver at the start of every reque
 | `error.unauthorized` | Authentication failed. |
 | `error.forbidden` | Access denied: you don't have permission to access this resource. |
 | `error.validation` | Validation Error |
+| `error.entityNotFound` | Resource not found. |
 
 Each call passes the historical English string as the `defaultMessage` argument (`messageSource.getMessage(key, args, defaultMessage, locale)`), so a missing/malformed key degrades to that text instead of throwing `NoSuchMessageException` and turning a handled error into a second unhandled one.
 
