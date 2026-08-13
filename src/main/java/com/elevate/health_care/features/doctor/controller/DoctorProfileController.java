@@ -1,4 +1,4 @@
-package com.elevate.health_care.features.doctor;
+package com.elevate.health_care.features.doctor.controller;
 
 import com.elevate.health_care.common.respose.BaseResponseBody;
 import com.elevate.health_care.features.auth.enitity.AppUser;
@@ -6,6 +6,7 @@ import com.elevate.health_care.features.doctor.dto.CredentialRequest;
 import com.elevate.health_care.features.doctor.dto.CredentialResponse;
 import com.elevate.health_care.features.doctor.dto.DoctorProfileResponse;
 import com.elevate.health_care.features.doctor.dto.DoctorProfileUpdateRequest;
+import com.elevate.health_care.features.doctor.service.DoctorProfileService;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.UUID;

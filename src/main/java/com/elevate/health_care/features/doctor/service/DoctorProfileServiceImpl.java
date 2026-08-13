@@ -1,4 +1,4 @@
-package com.elevate.health_care.features.doctor;
+package com.elevate.health_care.features.doctor.service;
 
 import com.elevate.health_care.common.exception.EntityNotFoundException;
 import com.elevate.health_care.features.doctor.dto.CredentialRequest;

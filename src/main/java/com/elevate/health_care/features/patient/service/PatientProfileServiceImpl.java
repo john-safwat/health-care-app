@@ -1,4 +1,4 @@
-package com.elevate.health_care.features.patient;
+package com.elevate.health_care.features.patient.service;
 
 import com.elevate.health_care.common.exception.EntityNotFoundException;
 import com.elevate.health_care.features.patient.dto.DependentRequest;

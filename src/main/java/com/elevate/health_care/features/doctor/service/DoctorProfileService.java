@@ -1,5 +1,6 @@
-package com.elevate.health_care.features.doctor;
+package com.elevate.health_care.features.doctor.service;
 
+import com.elevate.health_care.features.doctor.controller.DoctorProfileController;
 import com.elevate.health_care.features.doctor.dto.CredentialRequest;
 import com.elevate.health_care.features.doctor.dto.CredentialResponse;
 import com.elevate.health_care.features.doctor.dto.DoctorProfileResponse;

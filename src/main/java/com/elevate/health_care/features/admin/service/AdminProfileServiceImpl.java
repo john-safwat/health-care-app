@@ -1,4 +1,4 @@
-package com.elevate.health_care.features.admin;
+package com.elevate.health_care.features.admin.service;
 
 import com.elevate.health_care.common.exception.EntityNotFoundException;
 import com.elevate.health_care.features.admin.dto.AdminProfileResponse;

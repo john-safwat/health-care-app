@@ -1,5 +1,6 @@
-package com.elevate.health_care.features.admin;
+package com.elevate.health_care.features.admin.service;
 
+import com.elevate.health_care.features.admin.controller.AdminProfileController;
 import com.elevate.health_care.features.admin.dto.AdminProfileResponse;
 import com.elevate.health_care.features.admin.dto.AdminProfileUpdateRequest;
 import java.util.UUID;

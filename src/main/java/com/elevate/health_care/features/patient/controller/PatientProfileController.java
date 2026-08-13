@@ -1,4 +1,4 @@
-package com.elevate.health_care.features.patient;
+package com.elevate.health_care.features.patient.controller;
 
 import com.elevate.health_care.common.respose.BaseResponseBody;
 import com.elevate.health_care.features.auth.enitity.AppUser;
@@ -6,6 +6,7 @@ import com.elevate.health_care.features.patient.dto.DependentRequest;
 import com.elevate.health_care.features.patient.dto.DependentResponse;
 import com.elevate.health_care.features.patient.dto.PatientProfileResponse;
 import com.elevate.health_care.features.patient.dto.PatientProfileUpdateRequest;
+import com.elevate.health_care.features.patient.service.PatientProfileService;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.UUID;

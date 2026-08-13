@@ -1,5 +1,6 @@
-package com.elevate.health_care.features.patient;
+package com.elevate.health_care.features.patient.service;
 
+import com.elevate.health_care.features.patient.controller.PatientProfileController;
 import com.elevate.health_care.features.patient.dto.DependentRequest;
 import com.elevate.health_care.features.patient.dto.DependentResponse;
 import com.elevate.health_care.features.patient.dto.PatientProfileResponse;
