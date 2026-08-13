@@ -9,6 +9,7 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.password.CompromisedPasswordChecker;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -27,8 +28,13 @@ import org.springframework.security.web.authentication.password.HaveIBeenPwnedRe
  * <p>CSRF is disabled because the authentication posture is stateless JWT (Bearer
  * tokens, no session cookies). If a future feature needs cookie-based session auth,
  * re-evaluate per {@code CLAUDE.md} §11.
+ *
+ * <p>{@link EnableMethodSecurity} turns on {@code @PreAuthorize}/{@code @PostAuthorize} on
+ * controller and service methods (CLAUDE.md §11) — without it those annotations are silently
+ * not enforced.
  */
 @Configuration
+@EnableMethodSecurity
 @RequiredArgsConstructor
 public class SecurityConfig {
 

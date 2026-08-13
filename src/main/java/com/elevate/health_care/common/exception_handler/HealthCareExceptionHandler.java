@@ -1,6 +1,7 @@
 package com.elevate.health_care.common.exception_handler;
 
 import com.elevate.health_care.common.exception.EmailAlreadyRegisteredException;
+import com.elevate.health_care.common.exception.EntityNotFoundException;
 import com.elevate.health_care.common.exception.InvalidCredentialsException;
 import com.elevate.health_care.common.exception.PhoneAlreadyRegisteredException;
 import com.elevate.health_care.common.i18n.MessageKeys;
@@ -110,6 +111,16 @@ public class HealthCareExceptionHandler {
                 HttpStatus.CONFLICT,
                 messageFor(MessageKeys.AUTH_PHONE_ALREADY_REGISTERED,
                         "An account with this phone number already exists.", locale),
+                null));
+    }
+
+    @ExceptionHandler(EntityNotFoundException.class)
+    public ResponseEntity<BaseResponseBody<Object>> handleEntityNotFound(
+            EntityNotFoundException exception, WebRequest webRequest, Locale locale) {
+        log.warn("Entity not found on {}", webRequest.getDescription(false));
+        return BaseResponseBody.toResponseEntity(BaseResponseBody.fail(
+                HttpStatus.NOT_FOUND,
+                messageFor(MessageKeys.ERROR_ENTITY_NOT_FOUND, "Resource not found.", locale),
                 null));
     }
 
