@@ -1,5 +1,7 @@
 package com.elevate.health_care.features.admin.dto;
 
+import jakarta.validation.constraints.Size;
+
 /**
  * Self-service partial update of {@link com.elevate.health_care.features.admin.entity.AdminProfile}.
  * {@code permissionsLevel} is deliberately excluded — a self-service permission-level edit would
@@ -7,5 +9,6 @@ package com.elevate.health_care.features.admin.dto;
  * admin-provisioning endpoint (CLAUDE.md §11 security review).
  */
 public record AdminProfileUpdateRequest(
+        @Size(max = 100)
         String department) {
 }

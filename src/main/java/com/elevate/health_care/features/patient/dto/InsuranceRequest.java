@@ -1,5 +1,6 @@
 package com.elevate.health_care.features.patient.dto;
 
+import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 
 /**
@@ -8,8 +9,14 @@ import java.time.LocalDate;
  * insurance record.
  */
 public record InsuranceRequest(
+        @Size(max = 200)
         String providerName,
+
+        @Size(max = 100)
         String policyNumber,
+
+        @Size(max = 100)
         String groupNumber,
+
         LocalDate validUntil) {
 }
