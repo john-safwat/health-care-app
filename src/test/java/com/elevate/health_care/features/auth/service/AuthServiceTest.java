@@ -42,7 +42,8 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 /**
- * Pure-Mockito unit tests for {@link AuthService} — no Spring context, no database. The
+ * Pure-Mockito unit tests for {@link AuthServiceImpl} (exercised through the {@link AuthService}
+ * abstraction it implements) — no Spring context, no database. The
  * {@link AuthenticationManager} / repositories are stubbed so login success/failure and all four
  * registration paths exercise only the service's own logic.
  */
@@ -65,7 +66,7 @@ class AuthServiceTest {
     private AuthenticationManager authenticationManager;
 
     @InjectMocks
-    private AuthService authService;
+    private AuthServiceImpl authService;
 
     private static final String STRONG_PASSWORD = "Str0ng!Passw0rd";
 
