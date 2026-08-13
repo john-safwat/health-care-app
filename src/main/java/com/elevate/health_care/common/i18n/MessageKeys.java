@@ -16,6 +16,22 @@ public final class MessageKeys {
     public static final String ERROR_USER_NOT_FOUND = "error.userNotFound";
     public static final String ERROR_INVALID_PASSWORD = "error.invalidPassword";
 
+    // Auth/registration DTO validation messages (features/auth/dto). Each is referenced
+    // explicitly from a DTO field via message="{...}" so a field carries the right key
+    // rather than the generic jakarta.validation.constraints.* override.
+    public static final String VALIDATION_EMAIL_REQUIRED = "validation.email.required";
+    public static final String VALIDATION_EMAIL_INVALID = "validation.email.invalid";
+    public static final String VALIDATION_PASSWORD_REQUIRED = "validation.password.required";
+    public static final String VALIDATION_PASSWORD_WEAK = "validation.password.weak";
+    public static final String VALIDATION_PASSWORD_COMPROMISED = "validation.password.compromised";
+    public static final String VALIDATION_NAME_REQUIRED = "validation.name.required";
+    public static final String VALIDATION_PHONE_INVALID = "validation.phone.invalid";
+
+    // Auth-domain error messages (features/auth/service/AuthService + HealthCareExceptionHandler).
+    public static final String AUTH_INVALID_CREDENTIALS = "auth.invalidCredentials";
+    public static final String AUTH_EMAIL_ALREADY_REGISTERED = "auth.emailAlreadyRegistered";
+    public static final String AUTH_PHONE_ALREADY_REGISTERED = "auth.phoneAlreadyRegistered";
+
     private MessageKeys() {
         // not instantiable
     }

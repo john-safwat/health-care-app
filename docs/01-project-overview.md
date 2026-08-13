@@ -10,11 +10,12 @@ Feature-sliced packages under `com.elevate.health_care`:
 common/                 cross-cutting code shared by every feature
 ├── audit/              Spring Data JPA auditing — AuditorAwareImpl (createdBy/updatedBy)
 ├── base/               abstract @MappedSuperclass — BaseEntity (createdAt/updatedAt/createdBy/updatedBy)
+├── exception/          custom domain exceptions — InvalidCredentialsException, EmailAlreadyRegisteredException, PhoneAlreadyRegisteredException
 ├── exception_handler/  global @RestControllerAdvice — HealthCareExceptionHandler
-├── respose/            response envelope — BaseResponseBody (sealed Success/Fail records + static factories + builders)
+├── respose/            response envelope — BaseResponseBody (sealed Success/Fail records + static factories + builders) + FieldError
 ├── i18n/               locale + message-key constants — SupportedLocales, MessageKeys
-├── config/             @Configuration classes — LocalizationConfig (LocaleResolver bean)
-└── exception/          (not yet created — custom domain exceptions)
+├── validation/         shared Bean-Validation constraints — SecurePassword (+ SecurePasswordValidator)
+└── config/             @Configuration classes — LocalizationConfig (LocaleResolver), SecurityConfig (SecurityFilterChain/PasswordEncoder/AuthenticationManager), ValidationConfig (MessageSource-wired validator), PasswordPolicyProperties
 ```
 
 `common/util/` previously held `TranslationResolver`, a small helper for the documented-but-not-implemented domain-data translation pattern. The pattern is still documented in [05-localization.md](05-localization.md), but the helper has been retired — no feature has yet owned translatable domain data, and the locale-suffixed-column translation logic is small enough to re-derive in a mapper when the first feature needs it. Re-introduce it only if a second feature needs the same lookup.
@@ -23,7 +24,7 @@ Note: the `common/respose/` package directory is misspelled (should be `common/r
 
 `common/security/` holds the JWT authentication plumbing (`JWTService`, `JWTAuthFilter`, `AppAuthenticationProvider`, `SecurityConstants`); `common/config/SecurityConfig.java` wires it into the `SecurityFilterChain`. See [04-security.md](04-security.md) for the full picture.
 
-The first feature package, `features/auth/` (`AppUser` entity, `UserRoles` enum, `AuthRepository`), has landed — it is consumed by `common/security/` for authentication, but has no controller/service of its own yet (no register/login/refresh endpoints). `patient`, `appointment`, `doctor`, `medical_record`, … remain unbuilt.
+The first feature package, `features/auth/` (`AppUser` entity, `UserRoles` enum, `AuthRepository`, the `AuthService` login/register service and `dto/` request/response records), is consumed by `common/security/` for authentication. It has no controller yet (no register/login/refresh endpoints) — the service layer landed in the 2026-08-13 walkthrough; controllers come later. Alongside it, `features/patient/` (`PatientProfile` + supporting `InsurancePlan`/`Dependent`/`DependentRelationship`), `features/doctor/` (`DoctorProfile` + `Credential`), and `features/admin/` (`ClinicAdminProfile`, `AdminProfile`) have landed — each a `@MapsId` one-to-one with `AppUser`, persisted by `AuthService.register*`. `appointment`, `medical_record`, … remain unbuilt.
 
 ## Cross-cutting infrastructure
 
@@ -39,7 +40,7 @@ A correlation-id filter (`common/config/CorrelationIdFilter.java`) previously re
 
 ### Localization (i18n)
 
-`common/config/LocalizationConfig.java`'s `LocaleResolver` bean (`AcceptHeaderLocaleResolver`, restricted to `SupportedLocales.ALL`) resolves the response locale from the `Accept-Language` header — English (default) and Arabic today. `spring.messages.basename=i18n/messages` (`application.properties`) points Boot's auto-configured `MessageSource` at `src/main/resources/i18n/messages.properties` / `messages_ar.properties`, which `common/exception_handler/HealthCareExceptionHandler.java` and, once `spring-boot-starter-validation`'s Bean Validation constraints are in use, `@NotBlank`/etc. both resolve through automatically. See [05-localization.md](05-localization.md) for the full mechanism, the message-key convention, and the documented (not yet implemented) pattern for translating future domain data.
+`common/config/LocalizationConfig.java`'s `LocaleResolver` bean (`AcceptHeaderLocaleResolver`, restricted to `SupportedLocales.ALL`) resolves the response locale from the `Accept-Language` header — English (default) and Arabic today. `spring.messages.basename=i18n/messages` (`application.properties`) points Boot's auto-configured `MessageSource` at `src/main/resources/i18n/messages.properties` / `messages_ar.properties`, which `common/exception_handler/HealthCareExceptionHandler.java` resolves through automatically, and `common/config/ValidationConfig.java` wires that same `MessageSource` into a `LocalValidatorFactoryBean` (the MVC validator) via `setValidationMessageSource(...)` so `message="{key}"` Bean-Validation templates on request-DTO fields localize per `Accept-Language` (the request DTOs in `features/auth/dto/` and the `@SecurePassword` constraint in `common/validation/` all use this). See [05-localization.md](05-localization.md) for the full mechanism, the message-key convention, and the documented (not yet implemented) pattern for translating future domain data.
 
 ### Logging configuration
 

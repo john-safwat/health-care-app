@@ -15,7 +15,7 @@ public final class SupportedLocales {
     public static final Locale ENGLISH = Locale.ENGLISH;
     public static final Locale ARABIC = Locale.forLanguageTag("ar");
 
-    public static final Locale DEFAULT = ARABIC;
+    public static final Locale DEFAULT = ENGLISH;
     public static final List<Locale> ALL = List.of(ENGLISH, ARABIC);
 
     private SupportedLocales() {

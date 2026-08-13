@@ -4,6 +4,10 @@
 
 - [01-project-overview.md](01-project-overview.md) — architecture baseline, package layout, cross-cutting infrastructure.
 
+## Data
+
+- [02-database-schema.md](02-database-schema.md) — tables, columns, and the `@MapsId` shared-PK pattern for role profiles (no Flyway yet — schema via `ddl-auto`).
+
 ## API
 
 - `03-api-reference.md` — endpoint reference (created on first endpoint work).

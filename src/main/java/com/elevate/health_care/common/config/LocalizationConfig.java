@@ -11,7 +11,7 @@ import org.springframework.web.servlet.i18n.AcceptHeaderLocaleResolver;
  * to {@link SupportedLocales#ALL}. A custom bean (vs. the {@code spring.mvc.locale} property)
  * is needed because only the Java API exposes {@code setSupportedLocales}, which makes an
  * unsupported language tag (e.g. {@code fr}) fall back to {@link SupportedLocales#DEFAULT}
- * deterministically instead of attempting an unknown locale lookup per request.
+ * (English) deterministically instead of attempting an unknown locale lookup per request.
  */
 @Configuration
 public class LocalizationConfig {
@@ -19,6 +19,7 @@ public class LocalizationConfig {
     @Bean
     public LocaleResolver localeResolver() {
         AcceptHeaderLocaleResolver resolver = new AcceptHeaderLocaleResolver();
+        // Default is English; an absent or unsupported Accept-Language header falls back to en.
         resolver.setDefaultLocale(SupportedLocales.DEFAULT);
         resolver.setSupportedLocales(SupportedLocales.ALL);
         return resolver;

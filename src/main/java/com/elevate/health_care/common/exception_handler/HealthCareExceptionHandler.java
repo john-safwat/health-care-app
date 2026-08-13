@@ -1,9 +1,14 @@
 package com.elevate.health_care.common.exception_handler;
 
+import com.elevate.health_care.common.exception.EmailAlreadyRegisteredException;
+import com.elevate.health_care.common.exception.InvalidCredentialsException;
+import com.elevate.health_care.common.exception.PhoneAlreadyRegisteredException;
 import com.elevate.health_care.common.i18n.MessageKeys;
 import com.elevate.health_care.common.respose.BaseResponseBody;
+import com.elevate.health_care.common.respose.FieldError;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.MessageSource;
@@ -76,12 +81,49 @@ public class HealthCareExceptionHandler {
                 null));
     }
 
+    @ExceptionHandler(InvalidCredentialsException.class)
+    public ResponseEntity<BaseResponseBody<Object>> handleInvalidCredentials(
+            InvalidCredentialsException exception, WebRequest webRequest, Locale locale) {
+        log.warn("Invalid credentials on {}", webRequest.getDescription(false));
+        return BaseResponseBody.toResponseEntity(BaseResponseBody.fail(
+                HttpStatus.UNAUTHORIZED,
+                messageFor(MessageKeys.AUTH_INVALID_CREDENTIALS, "Invalid email or password.", locale),
+                null));
+    }
+
+    @ExceptionHandler(EmailAlreadyRegisteredException.class)
+    public ResponseEntity<BaseResponseBody<Object>> handleEmailAlreadyRegistered(
+            EmailAlreadyRegisteredException exception, WebRequest webRequest, Locale locale) {
+        log.warn("Duplicate email registration on {}", webRequest.getDescription(false));
+        return BaseResponseBody.toResponseEntity(BaseResponseBody.fail(
+                HttpStatus.CONFLICT,
+                messageFor(MessageKeys.AUTH_EMAIL_ALREADY_REGISTERED,
+                        "An account with this email already exists.", locale),
+                null));
+    }
+
+    @ExceptionHandler(PhoneAlreadyRegisteredException.class)
+    public ResponseEntity<BaseResponseBody<Object>> handlePhoneAlreadyRegistered(
+            PhoneAlreadyRegisteredException exception, WebRequest webRequest, Locale locale) {
+        log.warn("Duplicate phone registration on {}", webRequest.getDescription(false));
+        return BaseResponseBody.toResponseEntity(BaseResponseBody.fail(
+                HttpStatus.CONFLICT,
+                messageFor(MessageKeys.AUTH_PHONE_ALREADY_REGISTERED,
+                        "An account with this phone number already exists.", locale),
+                null));
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<BaseResponseBody<Object>> handleValidationException(
             MethodArgumentNotValidException exception, WebRequest webRequest, Locale locale) {
-        List<String> errors = exception.getAllErrors().stream()
-                .map(Object::toString)
-                .toList();
+        // Each FieldError's defaultMessage is already localized by the validator's
+        // MessageSourceMessageInterpolator (see ValidationConfig) for the request locale.
+        List<FieldError> errors = exception.getBindingResult().getFieldErrors().stream()
+                .map(fe -> new FieldError(fe.getField(), fe.getDefaultMessage()))
+                .collect(Collectors.toList());
+        // Class-level / global constraints have no field — surface them with an empty field.
+        exception.getBindingResult().getGlobalErrors().forEach(ge ->
+                errors.add(new FieldError("", ge.getDefaultMessage())));
         log.warn("Validation failed on {}: {}", webRequest.getDescription(false), errors);
         return BaseResponseBody.toResponseEntity(BaseResponseBody.fail(
                 HttpStatus.BAD_REQUEST,

@@ -50,7 +50,7 @@ public sealed interface BaseResponseBody<T> permits BaseResponseBody.Success, Ba
     /**
      * A failed response. {@code errors} carries field/bean-validation messages when available.
      */
-    static <T> Fail<T> fail(HttpStatus status, String message, List<String> errors) {
+    static <T> Fail<T> fail(HttpStatus status, String message, List<FieldError> errors) {
         return new Fail<>(status.value(), status, message, errors);
     }
 
@@ -150,7 +150,7 @@ public sealed interface BaseResponseBody<T> permits BaseResponseBody.Success, Ba
     /**
      * A failed response. {@code errors} carries field/bean-validation messages when available.
      */
-    record Fail<T>(int code, HttpStatus status, String message, List<String> errors) implements BaseResponseBody<T> {
+    record Fail<T>(int code, HttpStatus status, String message, List<FieldError> errors) implements BaseResponseBody<T> {
 
         /**
          * Entry point for incremental fluent construction, e.g.
@@ -165,7 +165,7 @@ public sealed interface BaseResponseBody<T> permits BaseResponseBody.Success, Ba
          * the same construction / no-validation rules apply.
          */
         public static final class Builder<T> extends BaseResponseBody.Builder<T, Builder<T>> {
-            private List<String> errors;
+            private List<FieldError> errors;
 
             private Builder() {
             }
@@ -174,7 +174,7 @@ public sealed interface BaseResponseBody<T> permits BaseResponseBody.Success, Ba
                 return new Builder<>();
             }
 
-            public Builder<T> errors(List<String> errors) {
+            public Builder<T> errors(List<FieldError> errors) {
                 this.errors = errors;
                 return this;
             }

@@ -11,7 +11,28 @@
 
 `AppUser.roles` is mapped with `@ElementCollection` + `@CollectionTable(name = "user_roles")` (fetched `EAGER` — roles back `getAuthorities()`, which the filter chain reads outside any `@Transactional` boundary, so `LAZY` risks a `LazyInitializationException`).
 
-**Not yet built:** no `AuthController` (register/login/refresh endpoints), so `AuthenticationManager`/`JWTService.generateToken` have no caller yet; no JWT-specific exception handling (see Known gaps below — an expired/malformed token currently surfaces as a 500, not a 401); no JSON `AuthenticationEntryPoint` for filter-level 401s (see "Filter-level 401" below).
+**Not yet built:** no `AuthController` (register/login/refresh endpoints), so `JWTService.generateToken` has no caller yet and `AuthResponse` carries no token field (TODO). The **service layer has landed** — `features/auth/service/AuthService.java` (`login` + four `register*` methods); see "Registration & login service" below. No JWT-specific exception handling (see Known gaps below — an expired/malformed token currently surfaces as a 500, not a 401); no JSON `AuthenticationEntryPoint` for filter-level 401s (see "Filter-level 401" below).
+
+## Registration & login service
+
+`features/auth/service/AuthService.java` (`@Service`, `@RequiredArgsConstructor`) is the auth business layer:
+
+- **`login(LoginRequest)`** delegates the credential check to the existing `AuthenticationManager` (backed by `AppAuthenticationProvider`) and returns an `AuthResponse` (`userId`/`email`/`name`/`roles`). Both failure modes — no such email and a wrong password — surface from the provider as the same `AuthenticationException`; `login` collapses them into a single `InvalidCredentialsException` (mapped to 401, `auth.invalidCredentials`) so a failed login never reveals which side failed.
+- **`registerPatient` / `registerDoctor` / `registerClinicAdmin` / `registerAdmin`** (each `@Transactional`) build an `AppUser` carrying a single-element `roles` set, persist it, then persist the linked `@MapsId` profile (`PatientProfile` / `DoctorProfile` / `ClinicAdminProfile` / `AdminProfile`). Email/phone uniqueness is enforced by the `users.email` / `users.phone` DB unique constraints — a `DataIntegrityViolationException` from the save is rethrown as `EmailAlreadyRegisteredException` / `PhoneAlreadyRegisteredException` (409); there is no pre-save SELECT.
+- **`registerClinicAdmin` / `registerAdmin` are not self-service** — they are built in the service now, but the authorization gate (`@PreAuthorize("hasRole('ADMIN')")`) is a controller-layer concern and is deferred to the controllers pass. Until controllers exist there is no public route to call them.
+
+Passwords are hashed with the existing `BCryptPasswordEncoder` bean. Registration passwords must satisfy `@SecurePassword` (below); `LoginRequest.password` is deliberately exempt — a stored password may predate the policy.
+
+### `@SecurePassword` (password policy + HaveIBeenPwned)
+
+`common/validation/SecurePassword.java` (+ `SecurePasswordValidator` in `common/validation/`) is a Bean-Validation constraint applied to every registration DTO's `password`:
+
+1. **Complexity** — length ≥ 10 and at least one upper-case, one lower-case, one digit, and one non-alphanumeric character. Failure uses `{validation.password.weak}`.
+2. **Compromise check** — delegates to the existing `CompromisedPasswordChecker` bean (`HaveIBeenPwnedRestApiPasswordChecker` from `SecurityConfig`), which calls the HIBP "Pwned Passwords" range API with only the first 5 hex chars of the password's SHA-1 (k-anonymity — the plaintext never leaves the server). A compromised password is rejected with `{validation.password.compromised}`.
+
+If the HIBP lookup itself throws (network/timeout), behaviour is driven by `app.password.pwned-check.fail-open` (`common/config/PasswordPolicyProperties.java`): `true` (the default) logs a warning and **allows** the password so an outage does not block registration; `false` rejects it. Trade-off: the built-in client's HTTP timeout is not configurable from our code, so the "~2s" target is best-effort — reusing the existing bean avoids a second HIBP client (`CLAUDE.md` §17 reuse).
+
+Domain exceptions live in `common/exception/` and are mapped by `HealthCareExceptionHandler`: `InvalidCredentialsException` → 401, `EmailAlreadyRegisteredException` / `PhoneAlreadyRegisteredException` → 409, each with a localized message.
 
 ## PHI/PII in logs — golden rule
 
@@ -44,7 +65,7 @@ A correlation-id filter (`common/config/CorrelationIdFilter.java`) previously as
 
 ## Known gaps (tracked, not yet addressed)
 
-- `SecurityFilterChain` now requires authentication (`.anyRequest().authenticated()`) for everything except `SecurityConstants.publicApis()` — `auth` has landed, but only the JWT validation plumbing; no `AuthController` exists yet to actually issue tokens (register/login/refresh).
+- `SecurityFilterChain` now requires authentication (`.anyRequest().authenticated()`) for everything except `SecurityConstants.publicApis()`. `auth` has the JWT validation plumbing **and** the `AuthService` login/register service layer (2026-08-13), but still no `AuthController` to expose register/login/refresh endpoints or issue tokens; `registerClinicAdmin`/`registerAdmin` are not yet `@PreAuthorize`-gated (controller-layer, deferred).
 - No `RestAuthenticationEntryPoint` / `AccessDeniedHandler` — filter-level 401s and 403s still use Spring's default (empty body, no JSON envelope) instead of `BaseResponseBody.Fail`. See "Filter-level 401" above.
 - No JWT-specific exception handling — `jjwt` (`io.jsonwebtoken`) is now on the classpath (`pom.xml`), but `HealthCareExceptionHandler` has no handler for `ExpiredJwtException` / `JwtException` / `SignatureException`. `JWTAuthFilter` currently routes any exception from token parsing through `HandlerExceptionResolver`, which falls through to the generic `@ExceptionHandler(Exception.class)` — **an expired or tampered token today returns `500`, not `401`.**
 - No real `createdBy`/`updatedBy` actor attribution yet — `AuditorAwareImpl` returns the fixed `"System User"` until it reads `SecurityContextHolder`, which is now populated by `JWTAuthFilter` for authenticated requests — wiring `AuditorAwareImpl` to it is the remaining step.
