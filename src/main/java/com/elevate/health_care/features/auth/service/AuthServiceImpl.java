@@ -3,27 +3,37 @@ package com.elevate.health_care.features.auth.service;
 import com.elevate.health_care.common.exception.EmailAlreadyRegisteredException;
 import com.elevate.health_care.common.exception.InvalidCredentialsException;
 import com.elevate.health_care.common.exception.PhoneAlreadyRegisteredException;
+import com.elevate.health_care.common.security.JWTService;
 import com.elevate.health_care.features.admin.entity.AdminProfile;
 import com.elevate.health_care.features.admin.entity.ClinicAdminProfile;
 import com.elevate.health_care.features.admin.repository.AdminProfileRepository;
 import com.elevate.health_care.features.admin.repository.ClinicAdminProfileRepository;
 import com.elevate.health_care.features.auth.dto.AuthResponse;
 import com.elevate.health_care.features.auth.dto.LoginRequest;
+import com.elevate.health_care.features.auth.dto.RefreshTokenRequest;
 import com.elevate.health_care.features.auth.dto.RegisterAdminRequest;
 import com.elevate.health_care.features.auth.dto.RegisterClinicAdminRequest;
 import com.elevate.health_care.features.auth.dto.RegisterDoctorRequest;
 import com.elevate.health_care.features.auth.dto.RegisterDoctorRequest.CredentialInput;
 import com.elevate.health_care.features.auth.dto.RegisterPatientRequest;
 import com.elevate.health_care.features.auth.enitity.AppUser;
+import com.elevate.health_care.features.auth.enitity.RefreshToken;
 import com.elevate.health_care.features.auth.enitity.UserRoles;
 import com.elevate.health_care.features.auth.repository.AuthRepository;
+import com.elevate.health_care.features.auth.repository.RefreshTokenRepository;
 import com.elevate.health_care.features.doctor.entity.Credential;
 import com.elevate.health_care.features.doctor.entity.DoctorProfile;
 import com.elevate.health_care.features.doctor.repository.DoctorProfileRepository;
 import com.elevate.health_care.features.patient.entity.PatientProfile;
 import com.elevate.health_care.features.patient.repository.PatientProfileRepository;
+import io.jsonwebtoken.JwtException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.Base64;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -51,6 +61,17 @@ import org.springframework.transaction.annotation.Transactional;
  * {@link DataIntegrityViolationException} from the save is rethrown as a domain exception — no
  * pre-save SELECT (CLAUDE.md §10). The email-vs-phone disambiguation inspects the constraint
  * name from the root cause; this is Postgres-specific (see {@link #duplicateException}).
+ *
+ * <p>{@link #login} and every {@code register*} method mint a fresh access token
+ * ({@link JWTService#generateToken}) and refresh token ({@link JWTService#generateRefreshToken})
+ * via {@link #toAuthResponse}, persisting the refresh token's SHA-256 hash as a
+ * {@link RefreshToken} row so it can be revoked before its natural expiry.
+ * {@link #refreshToken} rotates a presented refresh token — validates it, revokes it, and mints a
+ * new access + refresh token pair — so presenting the same (now-revoked) token a second time is
+ * rejected as reuse. {@link #logout} revokes a refresh token outright. Both translate a
+ * malformed/expired/tampered token ({@link JwtException}) into the same
+ * {@link InvalidCredentialsException} used by {@link #login}'s failure path, rather than letting
+ * the raw JWT exception escape as an unhandled 500 (CLAUDE.md §10).
  */
 @Service
 @RequiredArgsConstructor
@@ -61,8 +82,10 @@ public class AuthServiceImpl implements AuthService {
     private final DoctorProfileRepository doctorProfileRepository;
     private final ClinicAdminProfileRepository clinicAdminProfileRepository;
     private final AdminProfileRepository adminProfileRepository;
+    private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
+    private final JWTService jwtService;
 
     @Override
     public AuthResponse login(LoginRequest request) {
@@ -117,7 +140,7 @@ public class AuthServiceImpl implements AuthService {
         return toAuthResponse(user);
     }
 
-    // Not self-service: gate behind @PreAuthorize("hasRole('ADMIN')") in the controller (deferred).
+    // Not self-service: gated behind @PreAuthorize("hasRole('ADMIN')") in AuthController.
     @Override
     @Transactional
     public AuthResponse registerClinicAdmin(RegisterClinicAdminRequest request) {
@@ -132,7 +155,7 @@ public class AuthServiceImpl implements AuthService {
         return toAuthResponse(user);
     }
 
-    // Not self-service: gate behind @PreAuthorize("hasRole('ADMIN')") in the controller (deferred).
+    // Not self-service: gated behind @PreAuthorize("hasRole('ADMIN')") in AuthController.
     @Override
     @Transactional
     public AuthResponse registerAdmin(RegisterAdminRequest request) {
@@ -167,8 +190,76 @@ public class AuthServiceImpl implements AuthService {
         }
     }
 
+    @Override
+    @Transactional
+    public AuthResponse refreshToken(RefreshTokenRequest request) {
+        String presentedToken = request.refreshToken();
+        try {
+            AppUser user = appUserRepository.findById(UUID.fromString(jwtService.extractUserId(presentedToken)))
+                    .orElseThrow(InvalidCredentialsException::new);
+            if (!jwtService.isValid(presentedToken, user)) {
+                throw new InvalidCredentialsException();
+            }
+            // Reuse detection: a presented token that isn't tracked, or is already revoked
+            // (already rotated away by an earlier /refresh, or logged out), is rejected outright
+            // rather than silently minting new tokens for it.
+            RefreshToken stored = refreshTokenRepository.findByTokenHash(hashToken(presentedToken))
+                    .filter(rt -> !rt.isRevoked())
+                    .orElseThrow(InvalidCredentialsException::new);
+            stored.setRevoked(true);
+
+            String accessToken = jwtService.generateToken(user);
+            String newRefreshToken = jwtService.generateRefreshToken(user.getId().toString());
+            persistRefreshToken(user, newRefreshToken);
+            return new AuthResponse(user.getId(), user.getEmail(), user.getName(), user.getRoles(),
+                    accessToken, newRefreshToken);
+        } catch (JwtException | IllegalArgumentException ex) {
+            // Malformed/expired/tampered token, or an "id" claim that isn't a valid UUID.
+            throw new InvalidCredentialsException();
+        }
+    }
+
+    @Override
+    @Transactional
+    public void logout(RefreshTokenRequest request) {
+        // No JWT parsing/validation needed here — hashing the presented string and looking it up
+        // is enough; an unknown or already-revoked hash simply matches nothing (idempotent).
+        refreshTokenRepository.findByTokenHash(hashToken(request.refreshToken()))
+                .ifPresent(rt -> rt.setRevoked(true));
+    }
+
     private AuthResponse toAuthResponse(AppUser user) {
-        return new AuthResponse(user.getId(), user.getEmail(), user.getName(), user.getRoles());
+        String accessToken = jwtService.generateToken(user);
+        String refreshToken = jwtService.generateRefreshToken(user.getId().toString());
+        persistRefreshToken(user, refreshToken);
+        return new AuthResponse(user.getId(), user.getEmail(), user.getName(), user.getRoles(),
+                accessToken, refreshToken);
+    }
+
+    private void persistRefreshToken(AppUser user, String refreshTokenValue) {
+        RefreshToken record = new RefreshToken();
+        record.setUser(user);
+        record.setTokenHash(hashToken(refreshTokenValue));
+        record.setExpiresAt(jwtService.extractExpiration(refreshTokenValue));
+        refreshTokenRepository.save(record);
+    }
+
+    /**
+     * SHA-256 (not {@link PasswordEncoder}/BCrypt) is deliberate: a refresh token is already a
+     * long, high-entropy, cryptographically-random-ish string (not a low-entropy human password),
+     * so a fast, deterministic hash is both sufficient and — unlike BCrypt's random per-call salt
+     * — necessary for an exact-match lookup ({@link RefreshTokenRepository#findByTokenHash}).
+     */
+    private String hashToken(String token) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hash = digest.digest(token.getBytes(StandardCharsets.UTF_8));
+            return Base64.getEncoder().encodeToString(hash);
+        } catch (NoSuchAlgorithmException ex) {
+            // SHA-256 is a JDK-guaranteed algorithm (Java Cryptography Architecture Standard
+            // Algorithm Names) - every compliant JVM supports it, so this is unreachable.
+            throw new IllegalStateException("SHA-256 MessageDigest unavailable", ex);
+        }
     }
 
     /**
