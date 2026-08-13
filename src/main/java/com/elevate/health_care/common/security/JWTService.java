@@ -19,18 +19,25 @@ import java.util.function.Function;
 @RequiredArgsConstructor
 public class JWTService {
 
-    @Value("JWT_SECRET}")
+    @Value("${JWT_SECRET}")
     private String jwtSecret;
 
-    @Value("JWT_TOKEN_EXPIRY_TIME}")
+    @Value("${JWT_TOKEN_EXPIRY_TIME}")
     private String jwtExpireToken;
 
-    @Value("JWT_REFRESH_TOKEN_EXPIRY_TIME}")
+    @Value("${JWT_REFRESH_TOKEN_EXPIRY_TIME}")
     private String jwtExpireRefreshToken;
 
+    /**
+     * {@code jti} is a random per-token id, not read anywhere today — it exists so two refresh
+     * tokens minted for the same user never collide (the rest of the claims can be identical if
+     * both are issued within the same millisecond), which matters once a token is persisted by
+     * its hash (see {@code AuthServiceImpl}'s refresh-token revocation store).
+     */
     public String generateRefreshToken(String uid) {
         var claims = new HashMap<String, Object>();
         claims.put("id", uid);
+        claims.put("jti", java.util.UUID.randomUUID().toString());
         return buildToken(claims, Long.parseLong(jwtExpireRefreshToken));
     }
 
@@ -56,12 +63,18 @@ public class JWTService {
         return resolver.apply(claims);
     }
 
-    private String extractUserId(String token) {
+    /** Public: also used by {@code AuthServiceImpl} to resolve the user id off a refresh token. */
+    public String extractUserId(String token) {
         return extractClaim(token, claims -> claims.get("id", String.class));
     }
 
     public String extractEmail(String token) {
         return extractClaim(token, claims -> claims.get("email", String.class));
+    }
+
+    /** The token's {@code exp} claim, for persisting alongside a stored refresh-token record. */
+    public Instant extractExpiration(String token) {
+        return extractClaim(token, Claims::getExpiration).toInstant();
     }
 
     public boolean isValid(String token, AppUser userDetails) {
