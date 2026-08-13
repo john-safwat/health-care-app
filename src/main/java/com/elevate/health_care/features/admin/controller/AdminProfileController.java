@@ -22,9 +22,12 @@ import org.springframework.web.bind.annotation.RestController;
  * id ({@code AdminProfile.id == AppUser.id} via {@code @MapsId}) — an admin can only ever
  * read/write their own profile. Scoped to the platform-wide {@code AdminProfile} only —
  * {@code ClinicAdminProfile} has no controller yet.
+ *
+ * <p>Mapped at {@code /v1/admins}, not {@code /api/v1/admins} — see
+ * {@code PatientProfileController}'s javadoc for why (context-path already adds {@code /api}).
  */
 @RestController
-@RequestMapping("/api/v1/admins")
+@RequestMapping("/v1/admins")
 @RequiredArgsConstructor
 @PreAuthorize("hasRole('ADMIN')")
 public class AdminProfileController {

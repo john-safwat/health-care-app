@@ -28,9 +28,14 @@ import org.springframework.web.bind.annotation.RestController;
  * Self-service patient-profile endpoints. {@code patientId} is always the authenticated
  * principal's id ({@code PatientProfile.id == AppUser.id} via {@code @MapsId}) — a patient can
  * only ever read/write their own profile and dependents.
+ *
+ * <p>Mapped at {@code /v1/patients}, not {@code /api/v1/patients} — {@code server.servlet.context-path=/api}
+ * (application.properties) already prefixes every mapping with {@code /api}, so the effective,
+ * client-facing path is {@code /api/v1/patients/...} without repeating it here (same convention
+ * {@code HomeController}'s {@code /main/hello} + {@code SecurityConstants.publicApis()} already use).
  */
 @RestController
-@RequestMapping("/api/v1/patients")
+@RequestMapping("/v1/patients")
 @RequiredArgsConstructor
 @PreAuthorize("hasRole('PATIENT')")
 public class PatientProfileController {
