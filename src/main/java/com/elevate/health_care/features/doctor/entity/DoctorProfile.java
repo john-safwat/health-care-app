@@ -13,6 +13,7 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import lombok.Getter;
@@ -50,6 +51,29 @@ public class DoctorProfile {
 
     @OneToMany(mappedBy = "doctor", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Credential> credentials;
+
+    /**
+     * Adds a credential and keeps both sides of the bidirectional association in sync
+     * (CLAUDE.md §5.2) — never call {@code credential.setDoctor(...)} directly.
+     */
+    public void addCredential(Credential credential) {
+        if (credentials == null) {
+            credentials = new ArrayList<>();
+        }
+        credentials.add(credential);
+        credential.setDoctor(this);
+    }
+
+    /**
+     * Removes a credential and clears the back-reference; {@code orphanRemoval = true} on
+     * {@link #credentials} deletes the row on flush.
+     */
+    public void removeCredential(Credential credential) {
+        if (credentials != null) {
+            credentials.remove(credential);
+        }
+        credential.setDoctor(null);
+    }
 
     @Override
     public boolean equals(Object o) {
