@@ -65,6 +65,8 @@ A correlation-id filter (`common/config/CorrelationIdFilter.java`) previously re
 
 `application.properties` defaults `spring.profiles.active=dev`; production activates `prod` via the `SPRING_PROFILES_ACTIVE` env var (see the Dockerfile and `.env.example`) — never activate more than one profile at a time (`CLAUDE.md` §4). `logback-spring.xml` applies uniformly across profiles; `logging.level.*` overrides in `application-<profile>.properties` still take effect.
 
+Both `dev` and `prod` set `spring.docker.compose.enabled=false`. Without this, Spring Boot's Docker Compose support auto-starts the local Postgres container in `compose.yaml` and creates connection-details beans from it that take priority over `spring.datasource.url=${DATABASE_URL}`, silently redirecting the app to the local container regardless of what `DATABASE_URL` is set to. With it disabled, the app always connects to the database at `DATABASE_URL` (see `.env`) — the shared server by default, not a local machine.
+
 ## Deployment / Docker
 
 The repo-root `Dockerfile` is a two-stage build:
@@ -72,11 +74,22 @@ The repo-root `Dockerfile` is a two-stage build:
 1. **Build stage** — `eclipse-temurin:26-jdk-alpine`, runs `./mvnw clean package -DskipTests` to produce `target/health_care-*.jar`. Dependencies are resolved in a separate `dependency:go-offline` layer (before `src/` is copied in) so an unchanged `pom.xml` reuses Docker's layer cache across source-only rebuilds.
 2. **Runtime stage** — `eclipse-temurin:26-jre-alpine`, copies only the built jar, runs as a non-root `spring` user, and defaults `SPRING_PROFILES_ACTIVE=prod`. Exposes `8022` (matches `server.port` in `application.properties`).
 
-No secret is baked into the image. `DATABASE`, `DATABASE_URL`, `DATABASE_USERNAME`, `DATABASE_PASSWORD` (consumed by `application-prod.properties`) must be supplied as container environment variables at `docker run` time — see `.env.example` for the full list. Build and run on the VPS with:
-
-```bash
-docker build -t health-care:latest .
-docker run -d --name health-care -p 8022:8022 --env-file .env health-care:latest
-```
+No secret is baked into the image. `DATABASE`, `DATABASE_URL`, `DATABASE_USERNAME`, `DATABASE_PASSWORD` (consumed by `application-prod.properties`) must be supplied as container environment variables at `docker run` time — see `.env.example` for the full list.
 
 `.dockerignore` excludes `target/`, `logs/`, `.git/`, `.idea/`, docs, and env files from the build context.
+
+### Deploy script
+
+`scripts/deploy.sh` automates the full release: build the image locally, push it to Docker Hub (`johnsafwat/health-care:latest`), then SSH to the VPS to pull the new image and restart the `health-care` container. Run it from the repo root:
+
+```bash
+export DOCKERHUB_USERNAME=johnsafwat
+export DOCKERHUB_TOKEN=<docker-hub-access-token>
+./scripts/deploy.sh
+```
+
+`DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` are required (the script fails fast if either is missing) and are never written to disk or logged — the token is piped into `docker login --password-stdin`. `IMAGE`, `SSH_TARGET`, `REMOTE_ENV_PATH`, `CONTAINER_NAME` (default `health_care_app`, matching the container name already in use on the VPS), `PORT`, and `PLATFORM` are all overridable env vars with defaults matching the current VPS setup (see the script header for the full list). The build always targets `linux/amd64` (`PLATFORM` default) regardless of the host machine's architecture, since Docker Desktop on Apple Silicon otherwise produces an arm64 image the VPS can't run.
+
+On the server, the script pulls the new image, stops/removes the existing `health-care` container if present, starts a new one with `--restart unless-stopped --env-file /root/health-care/.env -p 8022:8022`, prunes dangling images, and exits non-zero if the container isn't running afterward. The remote `.env` file itself is managed manually on the VPS — the script never creates, edits, or transfers it.
+
+The `johnsafwat/health-care` Docker Hub repository is public, so the VPS needs no Docker Hub credentials to pull — only the machine running `deploy.sh` needs `DOCKERHUB_USERNAME`/`DOCKERHUB_TOKEN` to push.

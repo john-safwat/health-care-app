@@ -1,6 +1,6 @@
 # Database Schema
 
-PostgreSQL (via `compose.yaml` for local dev). There is **no Flyway** on the classpath yet — schema is created by Hibernate `ddl-auto` (`create-drop` in `dev`, `update` in `prod`). Per `CLAUDE.md` §5, Flyway should be added before this is anything other than a throwaway local sandbox; until then, this document is the authoritative written schema.
+PostgreSQL, reached via `spring.datasource.url=${DATABASE_URL}` in both `dev` and `prod` (see `.env` / `.env.example`). `compose.yaml` defines a local Postgres container for optional local-only use, but Spring Boot's Docker Compose support is disabled (`spring.docker.compose.enabled=false`) in both profiles so the app always connects to whatever `DATABASE_URL` points at — the shared server DB by default — instead of auto-starting and binding to a local container. There is **no Flyway** on the classpath yet — schema is created by Hibernate `ddl-auto` (`update` in both `dev` and `prod` — `dev` was `create-drop` until 2026-08-14, but since `dev` now targets the same shared server database as `prod` rather than a disposable local container, `create-drop` would silently wipe every table on each boot; see the 2026-08-14 walkthrough). Per `CLAUDE.md` §5, Flyway should be added before this is anything other than a throwaway local sandbox; until then, this document is the authoritative written schema.
 
 ## Tables
 
