@@ -24,39 +24,50 @@ Before writing a single line of code, Claude must:
 
 ## 1. Project Structure & Package Organization
 
-The codebase is organised **by feature (vertical slice)**, not by technical layer. Each clinical/business concern owns its own package under the base package `com.elevate.health_care`:
+The codebase is organised **by feature (vertical slice)**, not by technical layer. Every clinical/business concern lives under `com.elevate.health_care.features.<feature>`, each split internally into per-layer subpackages; `common/` holds cross-cutting code, and the base package itself carries only the application entry point:
 
 ```
 src/main/java/com/elevate/health_care/
 ├── HealthCareApplication.java        # @SpringBootApplication entry point — no business logic here
+├── HomeController.java               # root landing/health endpoint only — not a feature, stays out of features/
 ├── common/                           # Cross-cutting code shared by every feature
-│   ├── exception/                    # Custom exceptions + the global @RestControllerAdvice
-│   ├── config/                       # @Configuration classes (SecurityConfig, WebConfig, JacksonConfig, OpenApiConfig...)
-│   ├── audit/                        # Auditing (createdBy/updatedBy, PHI-access audit log)
-│   └── util/                         # Small stateless helpers (date/time, mapping helpers)
-├── patient/
-│   ├── PatientController.java
-│   ├── PatientService.java           # interface, when a feature has more than one implementation
-│   ├── PatientServiceImpl.java
-│   ├── PatientRepository.java        # Spring Data JPA repository interface
-│   ├── Patient.java                  # @Entity
-│   ├── dto/
-│   │   ├── PatientRequest.java       # inbound DTO (record)
-│   │   └── PatientResponse.java      # outbound DTO (record)
-│   └── mapper/
-│       └── PatientMapper.java
-├── appointment/
-│   └── ... (same shape)
-├── doctor/
-│   └── ... (same shape)
-└── auth/
-    └── ... (same shape)
+│   ├── audit/                        # AuditorAwareImpl — resolves createdBy/updatedBy
+│   ├── base/                         # BaseEntity — shared id/createdAt/updatedAt superclass
+│   ├── config/                       # @Configuration classes (SecurityConfig, LocalizationConfig, ValidationConfig, PasswordPolicyProperties...)
+│   ├── exception/                    # Custom exception classes (EntityNotFoundException, EmailAlreadyRegisteredException, PhoneAlreadyRegisteredException, InvalidCredentialsException...)
+│   ├── exception_handler/            # The global @RestControllerAdvice (HealthCareExceptionHandler)
+│   ├── i18n/                         # MessageKeys, SupportedLocales
+│   ├── respose/                      # Shared response envelope (BaseResponseBody, FieldError) — misspelled package name, see note below
+│   ├── security/                     # JWTService, JWTAuthFilter, AppAuthenticationProvider, SecurityConstants
+│   └── validation/                   # Custom Bean Validation constraints (SecurePassword...)
+└── features/
+    ├── auth/
+    │   ├── controller/                # AuthController
+    │   ├── dto/                       # LoginRequest, RegisterXRequest, AuthResponse...
+    │   ├── enitity/                   # AppUser, RefreshToken, UserRoles — misspelled package name, see note below
+    │   ├── repository/                # AuthRepository, RefreshTokenRepository
+    │   └── service/                   # AuthService (interface) + AuthServiceImpl
+    ├── patient/
+    │   ├── controller/                # PatientProfileController
+    │   ├── dto/                       # inbound/outbound DTOs (records)
+    │   ├── entity/                    # PatientProfile, Dependent, DependentRelationship, InsurancePlan
+    │   ├── mapper/                    # PatientProfileMapper
+    │   ├── repository/
+    │   └── service/                   # interface + Impl
+    ├── doctor/
+    │   └── ... (same shape as patient: controller/, dto/, entity/, mapper/, repository/, service/)
+    └── admin/
+        └── ... (same shape as patient: controller/, dto/, entity/, mapper/, repository/, service/)
 ```
+
+> **Existing misspelled packages — do not silently "fix":** `features/auth/enitity/` and `common/respose/` are typos, but they are already load-bearing: every class in `auth` and every response-envelope import across the codebase depends on the current spelling. Renaming either is a repo-wide, multi-file refactor and must go through §0's plan-and-approval step like any other refactor, not be done as a drive-by fix. New code must match the **existing** spelling rather than introducing a second, correctly-spelled package that fragments the codebase further.
 
 Rules:
 
-- One top-level package per bounded concern (`patient`, `appointment`, `doctor`, `auth`, `medical_record`, …). Do **not** create root-level `controller/`, `service/`, `repository/`, `entity/` packages that span every feature — that layout hides feature boundaries and produces god-packages over time.
-- A feature package may depend on `common/` freely. A feature package may depend on another feature package **only** through its public interface (service interface + DTOs) — never reach into another feature's `Repository` or `Entity` directly.
+- Every feature package lives under `com.elevate.health_care.features.<feature>` (`auth`, `patient`, `doctor`, `admin`, …) — do **not** add a new feature directly under the base package.
+- Within a feature package, split by technical layer into subpackages: `controller/`, `dto/`, `entity/`, `mapper/`, `repository/`, `service/`. Only create the subpackages a feature actually needs — e.g., `auth` has no `mapper/` because its service maps DTOs inline; don't add an empty package purely for symmetry with other features.
+- This per-feature layering is **not** a root-level god-package: do **not** create `com.elevate.health_care.controller`, `.service`, `.repository`, or `.entity` packages that span every feature — each feature's own `controller/`, `service/`, etc. holds only that feature's classes.
+- A feature package may depend on `common/` freely. A feature package may depend on another feature package **only** through its public interface (service interface + DTOs) — never reach into another feature's `repository/` or `entity/` package directly.
 - `common/` may never import from a feature package. If two features need to share domain logic, either it belongs in `common/` or one feature genuinely owns it and the other consumes it through a service interface.
 - Package-private visibility is the default for anything not meant to be called from another package (e.g., a mapper used only inside its own service). Only widen visibility when a real cross-package caller exists.
 
