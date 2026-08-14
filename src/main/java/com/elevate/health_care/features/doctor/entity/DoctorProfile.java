@@ -45,6 +45,8 @@ public class DoctorProfile {
     private String bio;
 
     @ElementCollection
+    @jakarta.persistence.CollectionTable(name = "doctor_profiles_specialties", joinColumns = @JoinColumn(name = "doctor_profile_user_id"))
+    @jakarta.persistence.Column(name = "specialties")
     private List<String> specialties;
 
     private BigDecimal pricePerVisit;

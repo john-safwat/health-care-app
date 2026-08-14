@@ -51,6 +51,8 @@ public class PatientProfile {
     private LocalDate dob;
 
     @ElementCollection
+    @jakarta.persistence.CollectionTable(name = "patient_profiles_allergies", joinColumns = @JoinColumn(name = "patient_profile_user_id"))
+    @jakarta.persistence.Column(name = "allergies")
     private List<String> allergies;
 
     @jakarta.persistence.Embedded
