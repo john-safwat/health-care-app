@@ -1,17 +1,19 @@
 package com.elevate.health_care.features.notification.listener;
 
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import com.elevate.health_care.features.notification.entity.NotificationType;
 import com.elevate.health_care.features.notification.event.AppointmentDomainEvent;
-import com.elevate.health_care.features.notification.service.NotificationService;
+import com.elevate.health_care.features.notification.messaging.MessageContext;
+import com.elevate.health_care.features.notification.messaging.MessageDispatcher;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -19,13 +21,13 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class ReservationNotificationListenerTest {
 
     @Mock
-    private NotificationService notificationService;
+    private MessageDispatcher messageDispatcher;
 
     private ReservationNotificationListener listener;
 
     @BeforeEach
     void setUp() {
-        listener = new ReservationNotificationListener(notificationService);
+        listener = new ReservationNotificationListener(messageDispatcher);
     }
 
     @Test
@@ -45,21 +47,17 @@ class ReservationNotificationListenerTest {
 
         listener.onAppointmentEvent(event);
 
-        verify(notificationService).sendNotification(
-                eq(doctorId),
-                eq("New Appointment Request"),
-                any(),
-                eq(NotificationType.APPOINTMENT_BOOKED),
-                eq(resId)
-        );
+        ArgumentCaptor<MessageContext> captor = ArgumentCaptor.forClass(MessageContext.class);
+        verify(messageDispatcher, times(2)).dispatch(captor.capture());
 
-        verify(notificationService).sendNotification(
-                eq(patientId),
-                eq("Appointment Requested"),
-                any(),
-                eq(NotificationType.APPOINTMENT_BOOKED),
-                eq(resId)
-        );
+        List<MessageContext> dispatched = captor.getAllValues();
+        assertEquals(doctorId, dispatched.get(0).recipientId());
+        assertEquals("New Appointment Request", dispatched.get(0).subject());
+        assertEquals(NotificationType.APPOINTMENT_BOOKED, dispatched.get(0).type());
+
+        assertEquals(patientId, dispatched.get(1).recipientId());
+        assertEquals("Appointment Requested", dispatched.get(1).subject());
+        assertEquals(NotificationType.APPOINTMENT_BOOKED, dispatched.get(1).type());
     }
 
     @Test
@@ -79,12 +77,12 @@ class ReservationNotificationListenerTest {
 
         listener.onAppointmentEvent(event);
 
-        verify(notificationService, times(1)).sendNotification(
-                eq(patientId),
-                eq("Appointment Confirmed"),
-                any(),
-                eq(NotificationType.APPOINTMENT_CONFIRMED),
-                eq(resId)
-        );
+        ArgumentCaptor<MessageContext> captor = ArgumentCaptor.forClass(MessageContext.class);
+        verify(messageDispatcher, times(1)).dispatch(captor.capture());
+
+        MessageContext ctx = captor.getValue();
+        assertEquals(patientId, ctx.recipientId());
+        assertEquals("Appointment Confirmed", ctx.subject());
+        assertEquals(NotificationType.APPOINTMENT_CONFIRMED, ctx.type());
     }
 }

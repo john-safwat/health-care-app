@@ -67,14 +67,37 @@ A correlation-id filter (`common/config/CorrelationIdFilter.java`) previously re
 
 Both `dev` and `prod` set `spring.docker.compose.enabled=false`. Without this, Spring Boot's Docker Compose support auto-starts the local Postgres container in `compose.yaml` and creates connection-details beans from it that take priority over `spring.datasource.url=${DATABASE_URL}`, silently redirecting the app to the local container regardless of what `DATABASE_URL` is set to. With it disabled, the app always connects to the database at `DATABASE_URL` (see `.env`) — the shared server by default, not a local machine.
 
+## Caching (Redis)
+
+Distributed caching is enabled via `spring-boot-starter-data-redis` and `spring-boot-starter-cache` (`com.elevate.health_care.common.config.CacheConfig`).
+- **Fail-Open Resilience**: Configured with a custom `CacheErrorHandler` that catches Redis connection and serialization exceptions, logging a warning and falling back directly to primary database queries.
+- **Cache Regions & TTL**:
+  - `specialties`: 60m TTL (specialty catalog listings).
+  - `user-directory`: 30m TTL (user metadata lookups across services).
+  - `doctor-profile`: 15m TTL (doctor public profile views).
+  - `clinic-profile`: 15m TTL (clinic public profile views).
+  - `rating-summary`: 15m TTL (doctor and clinic aggregate reviews).
+- **Evictions**: All mutation paths (`update`, `delete`, `approve`, `review-create`) are paired with explicit `@CacheEvict` annotations.
+- **Local / Test Environments**: `compose.yaml` provides a local `redis:7-alpine` container service. Integration tests configure `spring.cache.type=simple` for fast in-memory execution.
+
+## Multi-Channel Messaging & Asynchronous Event Processing
+
+`features/notification/messaging/` implements an extensible multi-channel messaging system following the Strategy pattern:
+- **`MessageChannel` & `MessageSender` SPI**:
+  - `IN_APP` (`InAppMessageSender`): Persists notification entities to `NotificationRepository`.
+  - `EMAIL` (`EmailMessageSender`): Dispatches SMTP emails using `JavaMailSender` (`spring-boot-starter-mail`), with recipient addresses resolved via `UserDirectoryService`.
+  - `PUSH` (`PushMessageSender`) & `SMS` (`SmsMessageSender`): Modular extension stubs toggled via `app.messaging.push.enabled` and `app.messaging.sms.enabled`.
+- **`MessageDispatcher`**: Handles multi-channel routing fan-out based on typed `MessagingProperties` configurations (e.g. appointment events route to both `IN_APP` and `EMAIL`), with channel-isolated exception handling.
+- **Asynchronous Execution & Transaction Isolation**: `ReservationNotificationListener` listens to domain events with `@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)` and executes on a dedicated `notificationExecutor` (`@Async`).
+
 ## Deployment / Docker
 
 The repo-root `Dockerfile` is a two-stage build:
 
-1. **Build stage** — `eclipse-temurin:26-jdk-alpine`, runs `./mvnw clean package -DskipTests` to produce `target/health_care-*.jar`. Dependencies are resolved in a separate `dependency:go-offline` layer (before `src/` is copied in) so an unchanged `pom.xml` reuses Docker's layer cache across source-only rebuilds.
-2. **Runtime stage** — `eclipse-temurin:26-jre-alpine`, copies only the built jar, runs as a non-root `spring` user, and defaults `SPRING_PROFILES_ACTIVE=prod`. Exposes `8022` (matches `server.port` in `application.properties`).
+1. **Build stage** — `eclipse-temurin:17-jdk-alpine`, runs `./mvnw clean package -DskipTests` to produce `target/health_care-*.jar`. Dependencies are resolved in a separate `dependency:go-offline` layer (before `src/` is copied in) so an unchanged `pom.xml` reuses Docker's layer cache across source-only rebuilds.
+2. **Runtime stage** — `eclipse-temurin:17-jre-alpine`, copies only the built jar, runs as a non-root `spring` user, and defaults `SPRING_PROFILES_ACTIVE=prod`. Exposes `8022` (matches `server.port` in `application.properties`).
 
-No secret is baked into the image. `DATABASE`, `DATABASE_URL`, `DATABASE_USERNAME`, `DATABASE_PASSWORD` (consumed by `application-prod.properties`) must be supplied as container environment variables at `docker run` time — see `.env.example` for the full list.
+No secret is baked into the image. `DATABASE`, `DATABASE_URL`, `DATABASE_USERNAME`, `DATABASE_PASSWORD`, `REDIS_HOST`, `SMTP_HOST`, etc. must be supplied as container environment variables at `docker run` time — see `.env.example` for the full list.
 
 `.dockerignore` excludes `target/`, `logs/`, `.git/`, `.idea/`, docs, and env files from the build context.
 
