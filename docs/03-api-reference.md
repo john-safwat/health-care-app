@@ -76,32 +76,67 @@ Self-service only: `doctorId` is always the authenticated principal's id (`Docto
 | PATCH | `/api/v1/doctors/me` | `DoctorProfileUpdateRequest` | `DoctorProfileResponse` | 200 |
 | POST | `/api/v1/doctors/me/credentials` | `CredentialRequest` | `CredentialResponse` | 201 (`Location` header) |
 | DELETE | `/api/v1/doctors/me/credentials/{credentialId}` | — | — | 204 |
+| GET | `/api/v1/doctors/me/affiliations` | — | `List<DoctorAffiliationResponse>` | 200 |
+| POST | `/api/v1/doctors/me/affiliations/{id}/respond` | `AffiliationResponseRequest` | `DoctorAffiliationResponse` | 200 |
 
 ```
 DoctorProfileResponse(id, name, email, phone, bio, specialties: List<String>, pricePerVisit, credentials: List<CredentialResponse>)
 CredentialResponse(id, title, issuer, year)
+DoctorAffiliationResponse(affiliationId, doctorId, doctorName, doctorEmail, clinicId, clinicName, status, invitedAt, respondedAt)
 
 DoctorProfileUpdateRequest(bio, specialties: List<String>, pricePerVisit: @Positive BigDecimal)
 CredentialRequest(title: @NotBlank, issuer, year)
+AffiliationResponseRequest(accept: @NotNull Boolean)
 ```
 
 `name`/`email`/`phone` come from the linked `AppUser`. `pricePerVisit`/`bio`/`specialties` are the only self-editable flat fields; credentials are add/remove only (no in-place edit) through the sub-resource endpoints.
 
-## Admin (`features/admin/`)
+## Clinic (`features/clinic/`)
 
-Self-service only: `adminId` is always the authenticated principal's id (`AdminProfile.id == AppUser.id` via `@MapsId`). Required role: `ADMIN`. Scoped to the platform-wide `AdminProfile` only — `ClinicAdminProfile` has no controller yet.
+Public and administrative endpoints for clinic entities and doctor affiliations.
+
+| Method | Path | Request body | Response body | Status | Role |
+|---|---|---|---|---|---|
+| POST | `/api/v1/clinics` | `CreateClinicRequest` | `ClinicResponse` | 201 (`Location` header) | `ADMIN` |
+| GET | `/api/v1/clinics/{id}` | — | `ClinicResponse` | 200 | Public |
+| PATCH | `/api/v1/clinics/{id}` | `UpdateClinicRequest` | `ClinicResponse` | 200 | `CLINIC_ADMIN` (assigned to clinic) |
+| GET | `/api/v1/clinics/{id}/doctors` | — | `List<DoctorAffiliationResponse>` | 200 | Public |
+
+```
+CreateClinicRequest(name: @NotBlank, address: AddressDto, phone, facilities: List<String>, photos: List<String>, specialties: List<String>, workingHours: List<WorkingHoursDto>, timezone)
+UpdateClinicRequest(name, address: AddressDto, phone, facilities: List<String>, photos: List<String>, specialties: List<String>, workingHours: List<WorkingHoursDto>, timezone)
+ClinicResponse(id, name, address, phone, facilities, photos, specialties, workingHours, ratingAvg, approvalStatus, timezone, createdAt, updatedAt)
+AddressDto(street, city, state, postalCode, country, lat, lng)
+WorkingHoursDto(dayOfWeek: @NotNull DayOfWeek, openTime: @NotNull LocalTime, closeTime: @NotNull LocalTime)
+```
+
+## Admin & Clinic Admin (`features/admin/`)
+
+### Platform Admin (`/api/v1/admins`)
+Self-service only: `adminId` is always the authenticated principal's id (`AdminProfile.id == AppUser.id` via `@MapsId`). Required role: `ADMIN`.
 
 | Method | Path | Request body | Response body | Status |
 |---|---|---|---|---|
 | GET | `/api/v1/admins/me` | — | `AdminProfileResponse` | 200 |
 | PATCH | `/api/v1/admins/me` | `AdminProfileUpdateRequest` | `AdminProfileResponse` | 200 |
 
+### Clinic Admin (`/api/v1/clinic-admins`)
+Scoped to the authenticated clinic admin's assigned clinic. Required role: `CLINIC_ADMIN`.
+
+| Method | Path | Request body | Response body | Status |
+|---|---|---|---|---|
+| GET | `/api/v1/clinic-admins/me` | — | `ClinicAdminProfileResponse` | 200 |
+| PATCH | `/api/v1/clinic-admins/me` | `ClinicAdminProfileUpdateRequest` | `ClinicAdminProfileResponse` | 200 |
+| POST | `/api/v1/clinic-admins/me/clinic/doctors/invite` | `InviteDoctorRequest` | `DoctorAffiliationResponse` | 201 |
+| DELETE | `/api/v1/clinic-admins/me/clinic/doctors/{doctorId}` | — | — | 204 |
+
 ```
 AdminProfileResponse(id, name, email, phone, department, permissionsLevel)
 AdminProfileUpdateRequest(department)
+ClinicAdminProfileResponse(id, name, email, phone, permissionsLevel, clinicId)
+ClinicAdminProfileUpdateRequest(permissionsLevel)
+InviteDoctorRequest(doctorEmail: @NotBlank @Email)
 ```
-
-`permissionsLevel` is deliberately **not** in `AdminProfileUpdateRequest` — a self-service permission-level edit would let an admin escalate their own privileges. Changing it is left for a future admin-provisioning endpoint.
 
 ## Error responses
 
@@ -114,12 +149,14 @@ Every handled exception maps to a `BaseResponseBody.Fail` envelope via `HealthCa
 | `AuthenticationException` | 401 | `error.unauthorized` |
 | `AccessDeniedException` (wrong role) | 403 | `error.forbidden` |
 
-`EntityNotFoundException` is thrown by every `/me` lookup as a defensive `findById(...).orElseThrow(...)` — in practice a profile always exists for an authenticated user of the matching role (registration creates the `AppUser` and its profile together), so this is a safety net, not an expected path.
-
 ## Not built yet (tracked, out of scope of this pass)
 
-- A `ClinicAdminProfile` controller/DTOs (no `/register/clinic-admin` counterpart profile endpoint — the registration endpoint exists, but there's nowhere to `GET`/`PATCH` the resulting profile yet).
-- Admin browsing/managing *other* users' profiles (list/search patients, doctors, …) — a platform-console feature, not "the admin's own profile."
-- A public "browse doctors" endpoint (e.g. for a patient booking an appointment) — belongs to a future `appointment` feature.
-- Refresh-token cleanup — revoked/expired `refresh_tokens` rows are never purged (no scheduled job).
-- "Revoke all sessions" (bulk-revoke every refresh token for a user) — `/logout` only revokes the one presented token.
+- Specialty decision & matching model (Phase 2).
+- Doctor / Clinic availability slot generation & search (Phase 3).
+- Reservations & appointment booking (Phase 4).
+- Notifications (Phase 5).
+- Reviews & ratings (Phase 6).
+- Platform-wide admin dashboard management views (Phase 7).
+- Telemedicine & chat (Phase 8).
+- Payment gateways (Phase 9).
+- Refresh-token cleanup job.

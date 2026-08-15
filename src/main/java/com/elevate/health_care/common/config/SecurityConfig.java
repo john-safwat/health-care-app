@@ -47,6 +47,7 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(request -> request
                         .requestMatchers(securityConstants.publicApis()).permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/v1/clinics/*", "/v1/clinics/*/doctors").permitAll()
                         .anyRequest().authenticated()
                 )
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

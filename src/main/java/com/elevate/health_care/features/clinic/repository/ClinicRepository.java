@@ -1,0 +1,11 @@
+package com.elevate.health_care.features.clinic.repository;
+
+import com.elevate.health_care.features.clinic.entity.Clinic;
+import java.util.UUID;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public interface ClinicRepository extends JpaRepository<Clinic, UUID>, JpaSpecificationExecutor<Clinic> {
+}

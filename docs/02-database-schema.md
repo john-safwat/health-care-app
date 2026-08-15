@@ -73,7 +73,7 @@ Entity: `features/admin/entity/ClinicAdminProfile.java`. PK shared via `@MapsId`
 | --- | --- | --- |
 | `id` (= `user_id`) | uuid PK / FK → `users.id` | `@MapsId` |
 | `permissionsLevel` | varchar | |
-| `clinicId` | uuid, nullable | plain column today → future FK to a `clinics` table; not set at registration |
+| `clinicId` | uuid FK → `clinics.id` | references `clinics.id` (`ON DELETE SET NULL`) |
 
 ### `admin_profiles` — platform-wide admin (one-to-one with `users`)
 Entity: `features/admin/entity/AdminProfile.java`. PK shared via `@MapsId`.
@@ -83,6 +83,41 @@ Entity: `features/admin/entity/AdminProfile.java`. PK shared via `@MapsId`.
 | `id` (= `user_id`) | uuid PK / FK → `users.id` | `@MapsId` |
 | `department` | varchar | |
 | `permissionsLevel` | varchar | |
+
+### `clinics` — clinic aggregate root
+Entity: `features/clinic/entity/Clinic.java` (extends `BaseEntity`).
+
+| column | type | notes |
+| --- | --- | --- |
+| `id` | uuid PK | `@GeneratedValue(strategy = UUID)` |
+| `name` | varchar not null | display name |
+| `street`, `city`, `state`, `postal_code`, `country`, `lat`, `lng` | varchar / numeric | `@Embedded Address` |
+| `phone` | varchar | contact phone |
+| `rating_avg` | numeric(3,2) not null | default `0.0` |
+| `approval_status` | varchar(20) not null | `PENDING`, `APPROVED`, `REJECTED` |
+| `timezone` | varchar(100) not null | default `UTC` (e.g. `Africa/Cairo`) |
+| `created_at`, `created_by`, `updated_at`, `updated_by` | timestamptz / varchar | from `BaseEntity` |
+
+### `clinic_facilities`, `clinic_photos`, `clinic_specialties`, `clinic_working_hours`
+Collection tables for `Clinic`.
+- `clinic_facilities`: `clinic_id` (FK), `facility` (varchar)
+- `clinic_photos`: `clinic_id` (FK), `photo_url` (varchar)
+- `clinic_specialties`: `clinic_id` (FK), `specialties` (varchar)
+- `clinic_working_hours`: `clinic_id` (FK), `day_of_week` (varchar), `open_time` (time), `close_time` (time)
+
+### `doctor_clinic_affiliations` — doctor roster in clinic
+Entity: `features/clinic/entity/DoctorClinicAffiliation.java`.
+
+| column | type | notes |
+| --- | --- | --- |
+| `id` | uuid PK | generated |
+| `doctor_id` | uuid FK → `users.id` | doctor account id |
+| `clinic_id` | uuid FK → `clinics.id` | clinic aggregate id |
+| `status` | varchar(20) not null | `INVITED`, `ACTIVE`, `REMOVED` |
+| `invited_at` | timestamptz not null | invitation timestamp |
+| `responded_at` | timestamptz | acceptance / rejection timestamp |
+
+Unique constraint: `(doctor_id, clinic_id)`.
 
 ### `refresh_tokens` — issued-refresh-token revocation store
 Entity: `features/auth/enitity/RefreshToken.java`. `@ManyToOne` (unidirectional — no back-reference collection on `AppUser`) to `users`.
@@ -104,4 +139,4 @@ One row is inserted every time a token pair is minted (login, any `register*`, o
 - `@MapsId` one-to-one associations default to `LAZY` (`CLAUDE.md` §5.2).
 - The `users.email` / `users.phone` unique constraints are the authority for duplicate-registration detection — `AuthServiceImpl` catches `DataIntegrityViolationException` and rethrows a typed domain exception rather than pre-checking with a SELECT (`CLAUDE.md` §10).
 - Identity equality on every entity is by database `id` only (no `@Data` on entities — `CLAUDE.md` §5.2).
-- `refresh_tokens` was added the same way every other table in this project was — via Hibernate `ddl-auto`, no Flyway migration. Introducing Flyway now would mean hand-writing a baseline migration reproducing every existing table (a much larger, higher-risk change than this table); tracked as a follow-up, not bundled here.
+- Schema evolution is managed via Flyway migrations (`V1__baseline_existing_schema.sql`, `V2__create_clinic_tables.sql`) with Hibernate `ddl-auto=validate`.

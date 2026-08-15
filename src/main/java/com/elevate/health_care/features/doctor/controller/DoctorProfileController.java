@@ -7,6 +7,7 @@ import com.elevate.health_care.features.doctor.dto.CredentialResponse;
 import com.elevate.health_care.features.doctor.dto.DoctorProfileResponse;
 import com.elevate.health_care.features.doctor.dto.DoctorProfileUpdateRequest;
 import com.elevate.health_care.features.doctor.service.DoctorProfileService;
+import com.elevate.health_care.features.clinic.service.ClinicService;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.UUID;
@@ -40,6 +41,8 @@ public class DoctorProfileController {
 
     private final DoctorProfileService doctorProfileService;
 
+    private final ClinicService clinicService;
+
     @GetMapping("/me")
     public ResponseEntity<BaseResponseBody<DoctorProfileResponse>> getMyProfile(
             @AuthenticationPrincipal AppUser principal) {
@@ -68,5 +71,24 @@ public class DoctorProfileController {
             @AuthenticationPrincipal AppUser principal, @PathVariable UUID credentialId) {
         doctorProfileService.removeCredential(principal.getId(), credentialId);
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/me/affiliations")
+    public ResponseEntity<BaseResponseBody<java.util.List<com.elevate.health_care.features.clinic.dto.DoctorAffiliationResponse>>> getMyAffiliations(
+            @AuthenticationPrincipal AppUser principal) {
+        java.util.List<com.elevate.health_care.features.clinic.dto.DoctorAffiliationResponse> response =
+                clinicService.listDoctorAffiliations(principal.getId());
+        return BaseResponseBody.toResponseEntity(BaseResponseBody.success(response, "OK", HttpStatus.OK));
+    }
+
+    @PostMapping("/me/affiliations/{affiliationId}/respond")
+    public ResponseEntity<BaseResponseBody<com.elevate.health_care.features.clinic.dto.DoctorAffiliationResponse>> respondToAffiliation(
+            @AuthenticationPrincipal AppUser principal,
+            @PathVariable UUID affiliationId,
+            @Valid @RequestBody com.elevate.health_care.features.clinic.dto.AffiliationResponseRequest request) {
+        com.elevate.health_care.features.clinic.dto.DoctorAffiliationResponse response =
+                clinicService.respondToInvite(affiliationId, principal.getId(), request.accept());
+        return BaseResponseBody.toResponseEntity(
+                BaseResponseBody.success(response, "Affiliation response recorded", HttpStatus.OK));
     }
 }
