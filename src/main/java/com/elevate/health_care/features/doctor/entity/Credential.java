@@ -33,6 +33,7 @@ public class Credential {
 
     private String issuer;
 
+    @jakarta.persistence.Column(name = "\"year\"")
     private Integer year;
 
     @ManyToOne(fetch = FetchType.LAZY)

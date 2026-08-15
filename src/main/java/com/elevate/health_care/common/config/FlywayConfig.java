@@ -27,18 +27,32 @@ public class FlywayConfig {
     @Value("${spring.flyway.baseline-version:1}")
     private String baselineVersion;
 
-    @Value("${spring.flyway.locations:classpath:db/migration}")
+    @Value("${spring.flyway.locations:classpath:db/migration,classpath:db/migration/{vendor}}")
     private String[] locations;
 
     @Bean
     public Flyway flyway(DataSource dataSource) {
-        log.info("Running Flyway migration with baselineOnMigrate={}, baselineVersion={}",
-                baselineOnMigrate, baselineVersion);
+        String vendor = "postgresql";
+        try (var connection = dataSource.getConnection()) {
+            String dbName = connection.getMetaData().getDatabaseProductName().toLowerCase();
+            if (dbName.contains("h2")) {
+                vendor = "h2";
+            }
+        } catch (Exception e) {
+            log.warn("Could not determine database vendor, defaulting to postgresql", e);
+        }
+
+        String[] activeLocations = new String[] {
+                "classpath:db/migration/common",
+                "classpath:db/migration/" + vendor
+        };
+
+        log.info("Running Flyway migration for vendor={} with locations={}", vendor, activeLocations);
         Flyway flyway = Flyway.configure()
                 .dataSource(dataSource)
                 .baselineOnMigrate(baselineOnMigrate)
                 .baselineVersion(baselineVersion)
-                .locations(locations)
+                .locations(activeLocations)
                 .load();
         flyway.migrate();
         return flyway;

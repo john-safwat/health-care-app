@@ -119,8 +119,18 @@ public class HealthCareExceptionHandler {
             EntityNotFoundException exception, WebRequest webRequest, Locale locale) {
         log.warn("Entity not found on {}", webRequest.getDescription(false));
         return BaseResponseBody.toResponseEntity(BaseResponseBody.fail(
-                HttpStatus.NOT_FOUND,
-                messageFor(MessageKeys.ERROR_ENTITY_NOT_FOUND, "Resource not found.", locale),
+            HttpStatus.NOT_FOUND,
+            messageFor(MessageKeys.ERROR_ENTITY_NOT_FOUND, "Resource not found.", locale),
+            null));
+    }
+
+    @ExceptionHandler(com.elevate.health_care.common.exception.SlotAlreadyBookedException.class)
+    public ResponseEntity<BaseResponseBody<Object>> handleSlotAlreadyBooked(
+            com.elevate.health_care.common.exception.SlotAlreadyBookedException exception, WebRequest webRequest, Locale locale) {
+        log.warn("Slot already booked on {}: {}", webRequest.getDescription(false), exception.getMessage());
+        return BaseResponseBody.toResponseEntity(BaseResponseBody.fail(
+                HttpStatus.CONFLICT,
+                messageFor(MessageKeys.ERROR_SLOT_ALREADY_BOOKED, "The requested appointment slot is already booked.", locale),
                 null));
     }
 

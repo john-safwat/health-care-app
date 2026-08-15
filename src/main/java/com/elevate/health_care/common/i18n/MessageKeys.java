@@ -16,6 +16,7 @@ public final class MessageKeys {
     public static final String ERROR_USER_NOT_FOUND = "error.userNotFound";
     public static final String ERROR_INVALID_PASSWORD = "error.invalidPassword";
     public static final String ERROR_ENTITY_NOT_FOUND = "error.entityNotFound";
+    public static final String ERROR_SLOT_ALREADY_BOOKED = "error.slotAlreadyBooked";
 
     // Auth/registration DTO validation messages (features/auth/dto). Each is referenced
     // explicitly from a DTO field via message="{...}" so a field carries the right key

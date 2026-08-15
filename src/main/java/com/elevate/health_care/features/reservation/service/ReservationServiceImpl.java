@@ -74,7 +74,7 @@ public class ReservationServiceImpl implements ReservationService {
             }
         }
 
-        // 3. Double-booking check
+        // 3. Double-booking check (fast user-friendly pre-check)
         boolean isSlotTaken = reservationRepository.existsByDoctorIdAndAppointmentDateAndStartTimeAndStatusIn(
                 request.doctorId(),
                 request.appointmentDate(),
@@ -82,16 +82,21 @@ public class ReservationServiceImpl implements ReservationService {
                 ACTIVE_STATUSES
         );
         if (isSlotTaken) {
-            throw new IllegalStateException("The selected time slot is already reserved.");
+            throw new com.elevate.health_care.common.exception.SlotAlreadyBookedException();
         }
 
-        // 4. Create and persist reservation
+        // 4. Create and persist reservation (DB partial unique index enforces strict concurrency atomicity)
         Reservation reservation = reservationMapper.toEntity(request);
         reservation.setPatientId(patientId);
         reservation.setPrice(price);
         reservation.setStatus(ReservationStatus.PENDING_CONFIRMATION);
 
-        Reservation saved = reservationRepository.save(reservation);
+        Reservation saved;
+        try {
+            saved = reservationRepository.saveAndFlush(reservation);
+        } catch (org.springframework.dao.DataIntegrityViolationException ex) {
+            throw new com.elevate.health_care.common.exception.SlotAlreadyBookedException();
+        }
 
         // Publish booking event
         eventPublisher.publishEvent(new com.elevate.health_care.features.notification.event.AppointmentDomainEvent(

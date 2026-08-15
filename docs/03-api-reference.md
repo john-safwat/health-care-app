@@ -207,7 +207,7 @@ Patient appointment booking, doctor schedule review, and clinic appointment mana
 
 | Method | Path | Request body | Response body | Status | Role |
 |---|---|---|---|---|---|
-| POST | `/api/v1/patients/me/reservations` | `CreateReservationRequest` | `ReservationResponse` | 201 (`Location` header) | `PATIENT` |
+| POST | `/api/v1/patients/me/reservations` | `CreateReservationRequest` | `ReservationResponse` | 201 (`Location` header) / 409 Conflict | `PATIENT` |
 | GET | `/api/v1/patients/me/reservations` | — | `List<ReservationResponse>` | 200 | `PATIENT` |
 | GET | `/api/v1/patients/me/reservations/{id}` | — | `ReservationResponse` | 200 | `PATIENT` |
 | POST | `/api/v1/patients/me/reservations/{id}/cancel` | `CancelReservationRequest` | `ReservationResponse` | 200 | `PATIENT` |

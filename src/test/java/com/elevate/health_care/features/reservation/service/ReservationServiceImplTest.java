@@ -90,7 +90,7 @@ class ReservationServiceImplTest {
                 eq(doctorId), eq(futureDate), eq(LocalTime.of(10, 0)), anyCollection()))
                 .thenReturn(false);
 
-        when(reservationRepository.save(any(Reservation.class))).thenAnswer(i -> {
+        when(reservationRepository.saveAndFlush(any(Reservation.class))).thenAnswer(i -> {
             Reservation r = i.getArgument(0);
             r.setId(UUID.randomUUID());
             return r;
@@ -137,7 +137,7 @@ class ReservationServiceImplTest {
     }
 
     @Test
-    void bookReservation_whenSlotAlreadyBooked_throwsIllegalStateException() {
+    void bookReservation_whenSlotAlreadyBooked_throwsSlotAlreadyBookedException() {
         UUID patientId = UUID.randomUUID();
         UUID doctorId = UUID.randomUUID();
         LocalDate futureDate = LocalDate.now().plusDays(2);
@@ -162,7 +162,40 @@ class ReservationServiceImplTest {
                 "Slot clash"
         );
 
-        assertThrows(IllegalStateException.class, () -> reservationService.bookReservation(patientId, request));
+        assertThrows(com.elevate.health_care.common.exception.SlotAlreadyBookedException.class,
+                () -> reservationService.bookReservation(patientId, request));
+    }
+
+    @Test
+    void bookReservation_whenDataIntegrityViolationOccurs_throwsSlotAlreadyBookedException() {
+        UUID patientId = UUID.randomUUID();
+        UUID doctorId = UUID.randomUUID();
+        LocalDate futureDate = LocalDate.now().plusDays(2);
+
+        DoctorProfile doctor = new DoctorProfile();
+        doctor.setId(doctorId);
+        doctor.setPricePerVisit(BigDecimal.valueOf(350));
+
+        when(doctorProfileRepository.findById(doctorId)).thenReturn(Optional.of(doctor));
+        when(reservationRepository.existsByDoctorIdAndAppointmentDateAndStartTimeAndStatusIn(
+                eq(doctorId), eq(futureDate), eq(LocalTime.of(10, 0)), anyCollection()))
+                .thenReturn(false);
+        when(reservationRepository.saveAndFlush(any(Reservation.class)))
+                .thenThrow(new org.springframework.dao.DataIntegrityViolationException("Duplicate slot"));
+
+        CreateReservationRequest request = new CreateReservationRequest(
+                doctorId,
+                null,
+                null,
+                ReservationType.IN_PERSON,
+                futureDate,
+                LocalTime.of(10, 0),
+                LocalTime.of(10, 30),
+                "Concurrent race"
+        );
+
+        assertThrows(com.elevate.health_care.common.exception.SlotAlreadyBookedException.class,
+                () -> reservationService.bookReservation(patientId, request));
     }
 
     @Test
