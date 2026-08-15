@@ -285,11 +285,27 @@ Entity: `features/auth/enitity/RefreshToken.java`. `@ManyToOne` (unidirectional 
 
 One row is inserted every time a token pair is minted (login, any `register*`, or a successful `/refresh`); rotating a refresh token flips the presented row's `revoked` to `true` rather than deleting it (so reuse of an already-rotated token can be detected and rejected — see `AuthServiceImpl.refreshToken`). No scheduled cleanup job exists yet — rows accumulate indefinitely; purging expired/revoked rows is a known follow-up.
 
+### `password_reset_otps` — short-lived password reset OTP storage
+Entity: `features/auth/enitity/PasswordResetOtp.java`. `@ManyToOne` (unidirectional) to `users`.
+Migration: `V12__create_password_reset_otp_table.sql`.
+
+| column | type | notes |
+| --- | --- | --- |
+| `id` | uuid PK | `@GeneratedValue(strategy = UUID)` |
+| `user_id` | uuid FK → `users.id`, not null | references `users.id` (`ON DELETE CASCADE`) |
+| `otp_hash` | varchar(64), not null | SHA-256 + Base64 of the 6-digit numeric OTP (raw OTP is never stored or logged) |
+| `expires_at` | timestamptz, not null | 10-minute expiry |
+| `used` | boolean, not null, default `false` | flipped to `true` upon successful password reset, or when superseded / expired |
+| `attempt_count` | integer, not null, default `0` | tracks verification attempts (capped at 5 before lockout) |
+| `created_at` | timestamptz, not null | `@CreationTimestamp` |
+
+Index: `idx_password_reset_otps_lookup` on `(user_id, used, expires_at)`.
+
 ## Notes
 
 - All profile aggregates share their PK with `users` via `@MapsId`; registration persists the `AppUser` first (which assigns the UUID), then the profile, which copies that id (`features/auth/service/AuthServiceImpl.java`).
 - `@MapsId` one-to-one associations default to `LAZY` (`CLAUDE.md` §5.2).
 - The `users.email` / `users.phone` unique constraints are the authority for duplicate-registration detection — `AuthServiceImpl` catches `DataIntegrityViolationException` and rethrows a typed domain exception rather than pre-checking with a SELECT (`CLAUDE.md` §10).
 - Identity equality on every entity is by database `id` only (no `@Data` on entities — `CLAUDE.md` §5.2).
-- Schema evolution is managed via Flyway migrations (`V1` through `V9` in `common`, and `V10` vendor-specific: `V10__add_partial_unique_index_on_active_reservations.sql` creating `uk_reservations_doctor_slot_active` partial unique index on active `PENDING_CONFIRMATION`/`CONFIRMED` slots) with Hibernate `ddl-auto=validate`.
+- Schema evolution is managed via Flyway migrations (`V1` through `V12`) with Hibernate `ddl-auto=validate`.
 - **`spring.flyway.baseline-on-migrate=true` / `baseline-version=1` gotcha:** on any database Flyway finds non-empty with no `flyway_schema_history` table, it *stamps* a baseline row for `V1` without ever executing `V1`'s SQL. If such a database is later found to be missing one of `V1`'s tables (observed for `doctor_profiles_specialties` — see `docs/walkthroughs/2026-08-15_repair-baseline-missing-tables.md`), Flyway will never (re)create it, since `V1` is skipped and no later migration re-declares it. `V11__repair_baseline_missing_tables.sql` re-issues every `V1` table as `CREATE TABLE IF NOT EXISTS` to close that gap — safe no-op wherever `V1` actually ran, backfill wherever it didn't.

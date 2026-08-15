@@ -1,12 +1,14 @@
 package com.elevate.health_care.features.auth.service;
 
 import com.elevate.health_care.features.auth.dto.AuthResponse;
+import com.elevate.health_care.features.auth.dto.ForgotPasswordRequest;
 import com.elevate.health_care.features.auth.dto.LoginRequest;
 import com.elevate.health_care.features.auth.dto.RefreshTokenRequest;
 import com.elevate.health_care.features.auth.dto.RegisterAdminRequest;
 import com.elevate.health_care.features.auth.dto.RegisterClinicAdminRequest;
 import com.elevate.health_care.features.auth.dto.RegisterDoctorRequest;
 import com.elevate.health_care.features.auth.dto.RegisterPatientRequest;
+import com.elevate.health_care.features.auth.dto.ResetPasswordRequest;
 
 /**
  * Authentication + registration for all four roles. {@link AuthServiceImpl} is the sole
@@ -37,4 +39,15 @@ public interface AuthService {
 
     /** Revokes a refresh token. Idempotent — an unknown or already-revoked token is not an error. */
     void logout(RefreshTokenRequest request);
+
+    /**
+     * Initiates a password reset by generating a secure, rate-limited OTP and emailing it to the user.
+     * Always behaves idempotently without leaking whether the email exists (anti-enumeration).
+     */
+    void forgotPassword(ForgotPasswordRequest request);
+
+    /**
+     * Resets the user's password using a valid, unexpired OTP and revokes all existing sessions.
+     */
+    void resetPassword(ResetPasswordRequest request);
 }

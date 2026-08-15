@@ -2,12 +2,14 @@ package com.elevate.health_care.features.auth.controller;
 
 import com.elevate.health_care.common.respose.BaseResponseBody;
 import com.elevate.health_care.features.auth.dto.AuthResponse;
+import com.elevate.health_care.features.auth.dto.ForgotPasswordRequest;
 import com.elevate.health_care.features.auth.dto.LoginRequest;
 import com.elevate.health_care.features.auth.dto.RefreshTokenRequest;
 import com.elevate.health_care.features.auth.dto.RegisterAdminRequest;
 import com.elevate.health_care.features.auth.dto.RegisterClinicAdminRequest;
 import com.elevate.health_care.features.auth.dto.RegisterDoctorRequest;
 import com.elevate.health_care.features.auth.dto.RegisterPatientRequest;
+import com.elevate.health_care.features.auth.dto.ResetPasswordRequest;
 import com.elevate.health_care.features.auth.service.AuthService;
 import jakarta.validation.Valid;
 import java.net.URI;
@@ -26,8 +28,9 @@ import org.springframework.web.bind.annotation.RestController;
  * (see {@code PatientProfileController}'s javadoc), so the effective client-facing path is
  * {@code /api/v1/auth/...}.
  *
- * <p>{@link #login}, {@link #refresh}, {@link #logout}, {@link #registerPatient}, and
- * {@link #registerDoctor} are public ({@code SecurityConstants.publicApis()}).
+ * <p>{@link #login}, {@link #refresh}, {@link #logout}, {@link #registerPatient},
+ * {@link #registerDoctor}, {@link #forgotPassword}, and {@link #resetPassword} are public
+ * ({@code SecurityConstants.publicApis()}).
  * {@link #registerClinicAdmin} and {@link #registerAdmin} are not self-service — they require an
  * authenticated {@code ADMIN}, enforced per-method since this controller (unlike the
  * role-profile controllers) mixes public and authenticated endpoints.
@@ -58,6 +61,19 @@ public class AuthController {
     public ResponseEntity<Void> logout(@Valid @RequestBody RefreshTokenRequest request) {
         authService.logout(request);
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/forgot-password")
+    public ResponseEntity<Void> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
+        authService.forgotPassword(request);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<BaseResponseBody<Void>> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        authService.resetPassword(request);
+        return BaseResponseBody.toResponseEntity(
+                BaseResponseBody.success(null, "Password reset successfully", HttpStatus.OK));
     }
 
     @PostMapping("/register/patient")

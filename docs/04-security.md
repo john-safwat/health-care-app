@@ -77,6 +77,20 @@ Domain exceptions live in `common/exception/` and are mapped by `HealthCareExcep
 
 Every request DTO across `auth`/`patient`/`doctor`/`admin` now carries explicit anti-abuse bounds beyond presence/format checks: `@Size` caps on every free-text field, `List<@NotBlank @Size(...)>` element constraints plus an outer `@Size(max = ...)` list-length cap on client-submitted lists (`allergies`, `specialties`, `credentials`), `@Digits(integer = 8, fraction = 2)` on `pricePerVisit`, `@Min(1900)` on a credential's `year`. `RegisterClinicAdminRequest.permissionsLevel` and `RegisterAdminRequest.department`/`permissionsLevel` gained explicit localized message keys (`{validation.permissionsLevel.required}`, `{validation.department.required}`) — previously bare `@NotBlank` with no message key, falling back to the generic (unlocalized-in-intent) Bean Validation default. New Jakarta constraint types introduced by this pass (`NotEmpty`, `Positive`, `Min`, `Digits`) each got a bundle override added to both `messages.properties`/`messages_ar.properties`, per the project's own documented convention ([05-localization.md](05-localization.md)) of adding a constraint's key "as features start using them."
 
+## Password Reset OTP & Auth-Flow Email Security
+
+`features/auth/` and `features/notification/` implement a non-blocking, cryptographically secure OTP password reset and auth-flow alerting pipeline:
+
+- **Anti-Enumeration on `POST /api/v1/auth/forgot-password`**: Returns `204 No Content` unconditionally, whether or not the account exists. Callers cannot probe for registered email addresses.
+- **Cryptographic OTP Generation**: 6-digit numeric OTP generated strictly via `java.security.SecureRandom`. Raw OTP is **never stored** in the database (stored as SHA-256 Base64 hash, mirroring `RefreshToken.tokenHash`) and **never logged** (`CLAUDE.md` §12).
+- **Time Expiry & Single-Use**: Each OTP has a strict 10-minute expiry (`expiresAt`). Once verified, the row is marked `used = true`. Requesting a new OTP automatically invalidates/supersedes all prior unused OTPs for that user.
+- **Brute-Force & Abuse Protections**:
+  - **Request Rate Limiting**: Capped at maximum 3 OTP generation requests per hour per user account.
+  - **Attempt Lockout**: Maximum 5 failed verification attempts per OTP. Once the cap is hit, the OTP is permanently invalidated (`used = true`), preventing online brute-force attacks against the 6-digit keyspace.
+- **Session Revocation on Password Reset**: A successful password reset automatically revokes all active refresh tokens for the user in `refresh_tokens` (`RefreshTokenRepository.revokeAllByUserId`), invalidating all active sessions across devices.
+- **Password Strength Enforcement**: `ResetPasswordRequest` enforces the identical `@SecurePassword` validator constraint (HIBP pwned password checks + complexity rules) used during registration.
+- **Asynchronous After-Commit Email Dispatch**: Auth domain events (`AUTH_LOGIN`, `AUTH_REGISTER`, `AUTH_PASSWORD_RESET_OTP`, `AUTH_PASSWORD_RESET_SUCCESS`) are published on domain boundaries and handled by `AuthNotificationListener` (`@TransactionalEventListener(phase = AFTER_COMMIT)` + `@Async("notificationExecutor")`). SMTP latency or failure never impacts login, registration, or password reset operations.
+
 ## PHI/PII in logs — golden rule
 
 Never log a raw request/response body, a full entity, or any field containing a patient/clinician name, DOB, diagnosis, address, phone number, or national ID. Log identifiers (`patientId`) instead of the person. This applies to every log line at every level, including `debug`.
@@ -108,10 +122,10 @@ A correlation-id filter (`common/config/CorrelationIdFilter.java`) previously as
 
 ## Known gaps (tracked, not yet addressed)
 
-- `AuthController` now exists (`login`/`refresh`/`logout`/`register/*`) and issues real tokens, so the patient/doctor/admin profile controllers are reachable end-to-end with a real `Bearer` token for the first time this pass.
+- `AuthController` now exists (`login`/`refresh`/`logout`/`register/*`, `forgot-password`, `reset-password`) and issues real tokens, so the patient/doctor/admin profile controllers are reachable end-to-end with a real `Bearer` token for the first time this pass.
 - No `RestAuthenticationEntryPoint` / `AccessDeniedHandler` — filter-level 401s and 403s still use Spring's default (empty body, no JSON envelope) instead of `BaseResponseBody.Fail`. See "Filter-level 401" above.
 - **Partial JWT exception handling**: `AuthServiceImpl.refreshToken`/`logout` now catch `JwtException` from parsing a presented *refresh* token and translate it to `InvalidCredentialsException` (401) — see "Auth API" above. `JWTAuthFilter`'s own *access*-token validation path is unchanged: it routes any exception from token parsing through `HandlerExceptionResolver`, which falls through to the generic `@ExceptionHandler(Exception.class)` — **an expired or tampered access token still returns `500`, not `401`, on every non-auth endpoint.** `HealthCareExceptionHandler` still has no dedicated handler for `ExpiredJwtException`/`JwtException`/`SignatureException`.
 - No refresh-token cleanup — `refresh_tokens` rows (expired or revoked) are never purged; no scheduled job exists.
-- No "revoke all sessions" — `/logout` only revokes the one presented refresh token, not every token issued to that user.
+- Bulk session revocation is now implemented for password reset (`RefreshTokenRepository.revokeAllByUserId`), but no user-facing `/api/v1/auth/logout-all` endpoint exists yet.
 - No real `createdBy`/`updatedBy` actor attribution yet — `AuditorAwareImpl` returns the fixed `"System User"` until it reads `SecurityContextHolder`, which is now populated by `JWTAuthFilter` for authenticated requests — wiring `AuditorAwareImpl` to it is the remaining step.
 - No correlation-id propagation yet — `CorrelationIdFilter` was removed in commit `7f9cbe3`; the `correlationId` MDC placeholder is currently unpopulated.

@@ -17,6 +17,8 @@ No role required except where noted — `login`, `refresh`, `logout`, `register/
 | POST | `/api/v1/auth/login` | `LoginRequest` | `AuthResponse` | 200 | — |
 | POST | `/api/v1/auth/refresh` | `RefreshTokenRequest` | `AuthResponse` | 200 | — |
 | POST | `/api/v1/auth/logout` | `RefreshTokenRequest` | — | 204 | — |
+| POST | `/api/v1/auth/forgot-password` | `ForgotPasswordRequest` | — | 204 | — |
+| POST | `/api/v1/auth/reset-password` | `ResetPasswordRequest` | `BaseResponseBody` | 200 | — |
 | POST | `/api/v1/auth/register/patient` | `RegisterPatientRequest` | `AuthResponse` | 201 (`Location: /api/v1/patients/me`) | — |
 | POST | `/api/v1/auth/register/doctor` | `RegisterDoctorRequest` | `AuthResponse` | 201 (`Location: /api/v1/doctors/me`) | — |
 | POST | `/api/v1/auth/register/clinic-admin` | `RegisterClinicAdminRequest` | `AuthResponse` | 201 | `ADMIN` |
@@ -26,6 +28,8 @@ No role required except where noted — `login`, `refresh`, `logout`, `register/
 AuthResponse(userId, email, name, roles: Set<UserRoles>, accessToken, refreshToken)
 LoginRequest(email: @NotBlank @Email, password: @NotBlank @Size(max=72))
 RefreshTokenRequest(refreshToken: @NotBlank)
+ForgotPasswordRequest(email: @NotBlank @Email)
+ResetPasswordRequest(email: @NotBlank @Email, otp: @NotBlank @Pattern(regexp = "^\\d{6}$"), newPassword: @SecurePassword)
 
 RegisterPatientRequest(name, email, phone, password: @SecurePassword, dob: @Past, allergies: List<String>)
 RegisterDoctorRequest(name, email, phone, password, bio, specialties: List<String>,
@@ -39,8 +43,10 @@ RegisterAdminRequest(name, email, phone, password, department: @NotBlank, permis
 - `refreshToken` — longer-lived JWT, used only against `/refresh`; tracked server-side (`RefreshToken` entity, see [02-database-schema.md](02-database-schema.md)) so it can be revoked before its natural expiry.
 - `/refresh` **rotates**: the presented refresh token is revoked and a new access+refresh pair is minted and returned. Presenting an already-rotated (or unknown/logged-out) refresh token a second time is rejected as reuse — `InvalidCredentialsException` (401), same as any other failed auth.
 - `/logout` revokes the presented refresh token. Idempotent — an unknown or already-revoked token is not an error, still 204.
+- `/forgot-password`: Anti-enumeration design returns `204` unconditionally whether the account exists or not. Issues a 6-digit numeric OTP with 10-minute expiry (rate-limited to 3 requests/hour/account).
+- `/reset-password`: Validates OTP against stored SHA-256 hash (maximum 5 wrong attempts per OTP). Updates the user's password to `newPassword` (enforced via `@SecurePassword`), revokes all active refresh tokens for the user, and sends a confirmation alert email.
 - `password` on `LoginRequest` is capped at 72 chars but not run through the full `@SecurePassword` complexity/HIBP policy — a stored password may predate that policy and must still authenticate.
-- `SecurePassword` (registration DTOs) additionally caps length at 72 chars (`BCryptPasswordEncoder`'s hard hashing limit) and runs the HIBP-compromise check — see [04-security.md](04-security.md).
+- `SecurePassword` (registration and reset-password DTOs) additionally caps length at 72 chars (`BCryptPasswordEncoder`'s hard hashing limit) and runs the HIBP-compromise check — see [04-security.md](04-security.md).
 
 ## Patient (`features/patient/`)
 

@@ -37,6 +37,8 @@ public final class MessageKeys {
     public static final String AUTH_INVALID_CREDENTIALS = "auth.invalidCredentials";
     public static final String AUTH_EMAIL_ALREADY_REGISTERED = "auth.emailAlreadyRegistered";
     public static final String AUTH_PHONE_ALREADY_REGISTERED = "auth.phoneAlreadyRegistered";
+    public static final String AUTH_INVALID_OTP = "auth.invalidOtp";
+    public static final String AUTH_OTP_RATE_LIMIT_EXCEEDED = "auth.otpRateLimitExceeded";
 
     private MessageKeys() {
         // not instantiable

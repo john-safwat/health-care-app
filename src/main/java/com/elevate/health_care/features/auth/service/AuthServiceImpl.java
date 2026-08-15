@@ -60,9 +60,12 @@ public class AuthServiceImpl implements AuthService {
     private final ClinicAdminProfileService clinicAdminProfileService;
     private final AdminProfileService adminProfileService;
     private final RefreshTokenRepository refreshTokenRepository;
+    private final com.elevate.health_care.features.auth.repository.PasswordResetOtpRepository passwordResetOtpRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
     private final JWTService jwtService;
+    private final org.springframework.context.ApplicationEventPublisher eventPublisher;
+    private final java.security.SecureRandom secureRandom = new java.security.SecureRandom();
 
     @Override
     public AuthResponse login(LoginRequest request) {
@@ -70,6 +73,16 @@ public class AuthServiceImpl implements AuthService {
             var authToken = new UsernamePasswordAuthenticationToken(request.email(), request.password());
             Authentication authentication = authenticationManager.authenticate(authToken);
             AppUser user = (AppUser) authentication.getPrincipal();
+
+            eventPublisher.publishEvent(new com.elevate.health_care.features.notification.event.AuthDomainEvent(
+                    user.getId(),
+                    user.getEmail(),
+                    user.getName(),
+                    com.elevate.health_care.features.notification.entity.NotificationType.AUTH_LOGIN,
+                    "Security Alert: New Login to Your Account",
+                    "Hello " + user.getName() + ", you have successfully logged in to your Elevate Health Care account."
+            ));
+
             return toAuthResponse(user);
         } catch (AuthenticationException ex) {
             // Same exception for "no such email" and "wrong password" — never reveal which.
@@ -83,6 +96,16 @@ public class AuthServiceImpl implements AuthService {
         AppUser user = persistUser(request.name(), request.email(), request.phone(),
                 request.password(), UserRoles.PATIENT);
         patientProfileService.createProfile(user, request);
+
+        eventPublisher.publishEvent(new com.elevate.health_care.features.notification.event.AuthDomainEvent(
+                user.getId(),
+                user.getEmail(),
+                user.getName(),
+                com.elevate.health_care.features.notification.entity.NotificationType.AUTH_REGISTER,
+                "Welcome to Elevate Health Care",
+                "Welcome to Elevate Health Care, " + user.getName() + "! Your account has been registered."
+        ));
+
         return toAuthResponse(user);
     }
 
@@ -92,6 +115,16 @@ public class AuthServiceImpl implements AuthService {
         AppUser user = persistUser(request.name(), request.email(), request.phone(),
                 request.password(), UserRoles.DOCTOR);
         doctorProfileService.createProfile(user, request);
+
+        eventPublisher.publishEvent(new com.elevate.health_care.features.notification.event.AuthDomainEvent(
+                user.getId(),
+                user.getEmail(),
+                user.getName(),
+                com.elevate.health_care.features.notification.entity.NotificationType.AUTH_REGISTER,
+                "Welcome to Elevate Health Care",
+                "Welcome to Elevate Health Care, " + user.getName() + "! Your account has been registered."
+        ));
+
         return toAuthResponse(user);
     }
 
@@ -102,6 +135,16 @@ public class AuthServiceImpl implements AuthService {
         AppUser user = persistUser(request.name(), request.email(), request.phone(),
                 request.password(), UserRoles.CLINIC_ADMIN);
         clinicAdminProfileService.createProfile(user, request);
+
+        eventPublisher.publishEvent(new com.elevate.health_care.features.notification.event.AuthDomainEvent(
+                user.getId(),
+                user.getEmail(),
+                user.getName(),
+                com.elevate.health_care.features.notification.entity.NotificationType.AUTH_REGISTER,
+                "Welcome to Elevate Health Care",
+                "Welcome to Elevate Health Care, " + user.getName() + "! Your account has been registered."
+        ));
+
         return toAuthResponse(user);
     }
 
@@ -112,6 +155,16 @@ public class AuthServiceImpl implements AuthService {
         AppUser user = persistUser(request.name(), request.email(), request.phone(),
                 request.password(), UserRoles.ADMIN);
         adminProfileService.createProfile(user, request);
+
+        eventPublisher.publishEvent(new com.elevate.health_care.features.notification.event.AuthDomainEvent(
+                user.getId(),
+                user.getEmail(),
+                user.getName(),
+                com.elevate.health_care.features.notification.entity.NotificationType.AUTH_REGISTER,
+                "Welcome to Elevate Health Care",
+                "Welcome to Elevate Health Care, " + user.getName() + "! Your account has been registered."
+        ));
+
         return toAuthResponse(user);
     }
 
@@ -171,6 +224,103 @@ public class AuthServiceImpl implements AuthService {
         // is enough; an unknown or already-revoked hash simply matches nothing (idempotent).
         refreshTokenRepository.findByTokenHash(hashToken(request.refreshToken()))
                 .ifPresent(rt -> rt.setRevoked(true));
+    }
+
+    @Override
+    @Transactional
+    public void forgotPassword(com.elevate.health_care.features.auth.dto.ForgotPasswordRequest request) {
+        java.util.Optional<AppUser> userOpt = appUserRepository.findByEmail(request.email().trim().toLowerCase());
+        if (userOpt.isEmpty()) {
+            // Anti-enumeration: Return silently so email existence is not leaked
+            return;
+        }
+
+        AppUser user = userOpt.get();
+        java.time.Instant oneHourAgo = java.time.Instant.now().minus(java.time.Duration.ofHours(1));
+        long recentRequests = passwordResetOtpRepository.countByUserIdAndCreatedAtAfter(user.getId(), oneHourAgo);
+        if (recentRequests >= 3) {
+            // Rate limit: max 3 OTP requests per hour per account
+            return;
+        }
+
+        // Invalidate prior unused OTPs for this user
+        passwordResetOtpRepository.invalidateActiveOtpsForUser(user.getId());
+
+        // Generate cryptographically secure 6-digit numeric OTP
+        int codeInt = secureRandom.nextInt(1_000_000);
+        String rawOtp = String.format("%06d", codeInt);
+
+        com.elevate.health_care.features.auth.enitity.PasswordResetOtp otp =
+                new com.elevate.health_care.features.auth.enitity.PasswordResetOtp();
+        otp.setUser(user);
+        otp.setOtpHash(hashToken(rawOtp));
+        otp.setExpiresAt(java.time.Instant.now().plus(java.time.Duration.ofMinutes(10)));
+        otp.setUsed(false);
+        otp.setAttemptCount(0);
+        passwordResetOtpRepository.save(otp);
+
+        eventPublisher.publishEvent(new com.elevate.health_care.features.notification.event.AuthDomainEvent(
+                user.getId(),
+                user.getEmail(),
+                user.getName(),
+                com.elevate.health_care.features.notification.entity.NotificationType.AUTH_PASSWORD_RESET_OTP,
+                "Password Reset Code",
+                "Your Elevate Health Care password reset code is: " + rawOtp + ". This code expires in 10 minutes. If you did not request this, please ignore this email."
+        ));
+    }
+
+    @Override
+    @Transactional
+    public void resetPassword(com.elevate.health_care.features.auth.dto.ResetPasswordRequest request) {
+        AppUser user = appUserRepository.findByEmail(request.email().trim().toLowerCase())
+                .orElseThrow(com.elevate.health_care.common.exception.InvalidOtpException::new);
+
+        com.elevate.health_care.features.auth.enitity.PasswordResetOtp otp = passwordResetOtpRepository
+                .findFirstByUserIdAndUsedFalseOrderByCreatedAtDesc(user.getId())
+                .orElseThrow(com.elevate.health_care.common.exception.InvalidOtpException::new);
+
+        if (otp.getExpiresAt().isBefore(java.time.Instant.now())) {
+            otp.setUsed(true);
+            passwordResetOtpRepository.save(otp);
+            throw new com.elevate.health_care.common.exception.InvalidOtpException();
+        }
+
+        if (otp.getAttemptCount() >= 5) {
+            otp.setUsed(true);
+            passwordResetOtpRepository.save(otp);
+            throw new com.elevate.health_care.common.exception.OtpRateLimitExceededException();
+        }
+
+        String presentedHash = hashToken(request.otp().trim());
+        if (!otp.getOtpHash().equals(presentedHash)) {
+            int newAttempts = otp.getAttemptCount() + 1;
+            otp.setAttemptCount(newAttempts);
+            if (newAttempts >= 5) {
+                otp.setUsed(true);
+            }
+            passwordResetOtpRepository.save(otp);
+            throw new com.elevate.health_care.common.exception.InvalidOtpException();
+        }
+
+        // OTP is valid
+        otp.setUsed(true);
+        passwordResetOtpRepository.save(otp);
+
+        user.setPassword(passwordEncoder.encode(request.newPassword()));
+        appUserRepository.save(user);
+
+        // Revoke all existing sessions / refresh tokens
+        refreshTokenRepository.revokeAllByUserId(user.getId());
+
+        // Send confirmation email
+        eventPublisher.publishEvent(new com.elevate.health_care.features.notification.event.AuthDomainEvent(
+                user.getId(),
+                user.getEmail(),
+                user.getName(),
+                com.elevate.health_care.features.notification.entity.NotificationType.AUTH_PASSWORD_RESET_SUCCESS,
+                "Password Changed Successfully",
+                "Hello " + user.getName() + ", your Elevate Health Care password has been successfully reset. If you did not make this change, please contact support immediately."
+        ));
     }
 
     private AuthResponse toAuthResponse(AppUser user) {

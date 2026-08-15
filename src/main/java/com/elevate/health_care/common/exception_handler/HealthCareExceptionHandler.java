@@ -134,6 +134,26 @@ public class HealthCareExceptionHandler {
                 null));
     }
 
+    @ExceptionHandler(com.elevate.health_care.common.exception.InvalidOtpException.class)
+    public ResponseEntity<BaseResponseBody<Object>> handleInvalidOtp(
+            com.elevate.health_care.common.exception.InvalidOtpException exception, WebRequest webRequest, Locale locale) {
+        log.warn("Invalid OTP attempt on {}", webRequest.getDescription(false));
+        return BaseResponseBody.toResponseEntity(BaseResponseBody.fail(
+                HttpStatus.BAD_REQUEST,
+                messageFor(MessageKeys.AUTH_INVALID_OTP, "Invalid or expired OTP code.", locale),
+                null));
+    }
+
+    @ExceptionHandler(com.elevate.health_care.common.exception.OtpRateLimitExceededException.class)
+    public ResponseEntity<BaseResponseBody<Object>> handleOtpRateLimitExceeded(
+            com.elevate.health_care.common.exception.OtpRateLimitExceededException exception, WebRequest webRequest, Locale locale) {
+        log.warn("OTP rate limit exceeded on {}", webRequest.getDescription(false));
+        return BaseResponseBody.toResponseEntity(BaseResponseBody.fail(
+                HttpStatus.TOO_MANY_REQUESTS,
+                messageFor(MessageKeys.AUTH_OTP_RATE_LIMIT_EXCEEDED, "Too many failed attempts. Please request a new OTP.", locale),
+                null));
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<BaseResponseBody<Object>> handleValidationException(
             MethodArgumentNotValidException exception, WebRequest webRequest, Locale locale) {

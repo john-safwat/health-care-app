@@ -30,6 +30,10 @@ public class MessagingProperties {
         routing.put(NotificationType.APPOINTMENT_CANCELLED, List.of(MessageChannel.IN_APP, MessageChannel.EMAIL));
         routing.put(NotificationType.APPOINTMENT_COMPLETED, List.of(MessageChannel.IN_APP, MessageChannel.EMAIL));
         routing.put(NotificationType.CLINIC_INVITATION, List.of(MessageChannel.IN_APP, MessageChannel.EMAIL));
+        routing.put(NotificationType.AUTH_LOGIN, List.of(MessageChannel.EMAIL));
+        routing.put(NotificationType.AUTH_REGISTER, List.of(MessageChannel.IN_APP, MessageChannel.EMAIL));
+        routing.put(NotificationType.AUTH_PASSWORD_RESET_OTP, List.of(MessageChannel.EMAIL));
+        routing.put(NotificationType.AUTH_PASSWORD_RESET_SUCCESS, List.of(MessageChannel.IN_APP, MessageChannel.EMAIL));
         routing.put(NotificationType.GENERAL, List.of(MessageChannel.IN_APP));
     }
 

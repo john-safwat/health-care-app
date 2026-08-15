@@ -39,7 +39,6 @@ import org.springframework.security.authentication.password.CompromisedPasswordD
  * instantiates the validator through the application context; no {@code @Component} needed.
  */
 @Slf4j
-@RequiredArgsConstructor
 public class SecurePasswordValidator implements ConstraintValidator<SecurePassword, CharSequence> {
 
     private static final int MIN_LENGTH = 10;
@@ -50,6 +49,15 @@ public class SecurePasswordValidator implements ConstraintValidator<SecurePasswo
 
     private final CompromisedPasswordChecker compromisedPasswordChecker;
     private final PasswordPolicyProperties passwordPolicy;
+
+    public SecurePasswordValidator() {
+        this(password -> new CompromisedPasswordDecision(false), new PasswordPolicyProperties(true));
+    }
+
+    public SecurePasswordValidator(CompromisedPasswordChecker compromisedPasswordChecker, PasswordPolicyProperties passwordPolicy) {
+        this.compromisedPasswordChecker = compromisedPasswordChecker;
+        this.passwordPolicy = passwordPolicy;
+    }
 
     @Override
     public boolean isValid(CharSequence value, ConstraintValidatorContext context) {
