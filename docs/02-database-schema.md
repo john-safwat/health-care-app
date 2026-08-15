@@ -164,6 +164,29 @@ Entity: `features/availability/entity/DoctorScheduleOverride.java`.
 | `reason` | varchar(255) | notes/reason |
 | `created_at`, `created_by` | timestamptz / varchar | audit |
 
+### `reservations` — patient appointment reservations
+Entity: `features/reservation/entity/Reservation.java` (extends `BaseEntity`).
+
+| column | type | notes |
+| --- | --- | --- |
+| `id` | uuid PK | generated |
+| `patient_id` | uuid FK → `users.id` | patient account id |
+| `dependent_id` | uuid FK → `patient_dependents.id` | nullable (when booking for family dependent) |
+| `doctor_id` | uuid FK → `users.id` | doctor account id |
+| `clinic_id` | uuid FK → `clinics.id` | nullable (for telemedicine) |
+| `reservation_type` | varchar(20) not null | `IN_PERSON`, `TELEMEDICINE` |
+| `status` | varchar(30) not null | `PENDING_CONFIRMATION`, `CONFIRMED`, `COMPLETED`, `CANCELLED`, `NO_SHOW` |
+| `appointment_date` | date not null | appointment date |
+| `start_time` | time not null | slot start time |
+| `end_time` | time not null | slot end time |
+| `price` | numeric(10,2) not null | consultation price snapshot |
+| `notes` | text | patient symptoms / notes |
+| `cancellation_reason` | varchar(500) | reason when cancelled |
+| `cancelled_by` | varchar(50) | user ID / actor who cancelled |
+| `created_at`, `created_by`, `updated_at`, `updated_by` | timestamptz / varchar | from `BaseEntity` |
+
+Index: `idx_reservations_doctor_slot` on `(doctor_id, appointment_date, start_time, status)`.
+
 ### `refresh_tokens` — issued-refresh-token revocation store
 Entity: `features/auth/enitity/RefreshToken.java`. `@ManyToOne` (unidirectional — no back-reference collection on `AppUser`) to `users`.
 
@@ -184,4 +207,4 @@ One row is inserted every time a token pair is minted (login, any `register*`, o
 - `@MapsId` one-to-one associations default to `LAZY` (`CLAUDE.md` §5.2).
 - The `users.email` / `users.phone` unique constraints are the authority for duplicate-registration detection — `AuthServiceImpl` catches `DataIntegrityViolationException` and rethrows a typed domain exception rather than pre-checking with a SELECT (`CLAUDE.md` §10).
 - Identity equality on every entity is by database `id` only (no `@Data` on entities — `CLAUDE.md` §5.2).
-- Schema evolution is managed via Flyway migrations (`V1__baseline_existing_schema.sql`, `V2__create_clinic_tables.sql`, `V3__create_specialty_tables.sql`, `V4__create_availability_tables.sql`) with Hibernate `ddl-auto=validate`.
+- Schema evolution is managed via Flyway migrations (`V1__baseline_existing_schema.sql`, `V2__create_clinic_tables.sql`, `V3__create_specialty_tables.sql`, `V4__create_availability_tables.sql`, `V5__create_reservation_tables.sql`) with Hibernate `ddl-auto=validate`.

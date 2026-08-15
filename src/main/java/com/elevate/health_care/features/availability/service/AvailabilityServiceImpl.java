@@ -5,12 +5,15 @@ import com.elevate.health_care.features.availability.entity.DoctorSchedule;
 import com.elevate.health_care.features.availability.entity.DoctorScheduleOverride;
 import com.elevate.health_care.features.availability.repository.DoctorScheduleOverrideRepository;
 import com.elevate.health_care.features.availability.repository.DoctorScheduleRepository;
+import com.elevate.health_care.features.reservation.entity.ReservationStatus;
+import com.elevate.health_care.features.reservation.repository.ReservationRepository;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -20,8 +23,14 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class AvailabilityServiceImpl implements AvailabilityService {
 
+    private static final Set<ReservationStatus> ACTIVE_RESERVATION_STATUSES = Set.of(
+            ReservationStatus.PENDING_CONFIRMATION,
+            ReservationStatus.CONFIRMED
+    );
+
     private final DoctorScheduleRepository doctorScheduleRepository;
     private final DoctorScheduleOverrideRepository doctorScheduleOverrideRepository;
+    private final ReservationRepository reservationRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -94,7 +103,12 @@ public class AvailabilityServiceImpl implements AvailabilityService {
         LocalTime current = start;
         while (!current.plusMinutes(durationMinutes).isAfter(end)) {
             LocalTime next = current.plusMinutes(durationMinutes);
-            slots.add(new AvailableSlotDto(date, current, next, doctorId, clinicId));
+            boolean isBooked = reservationRepository.existsByDoctorIdAndAppointmentDateAndStartTimeAndStatusIn(
+                    doctorId, date, current, ACTIVE_RESERVATION_STATUSES
+            );
+            if (!isBooked) {
+                slots.add(new AvailableSlotDto(date, current, next, doctorId, clinicId));
+            }
             current = next;
         }
     }

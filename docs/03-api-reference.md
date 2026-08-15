@@ -192,6 +192,28 @@ DoctorSearchResult(doctorId, name, email, phone, bio, specialties: List<String>,
 ClinicSearchResult(clinicId, name, address: AddressDto, phone, specialties: List<String>, facilities: List<String>, ratingAvg)
 ```
 
+## Reservations & Appointments (`features/reservation/`)
+
+Patient appointment booking, doctor schedule review, and clinic appointment management.
+
+| Method | Path | Request body | Response body | Status | Role |
+|---|---|---|---|---|---|
+| POST | `/api/v1/patients/me/reservations` | `CreateReservationRequest` | `ReservationResponse` | 201 (`Location` header) | `PATIENT` |
+| GET | `/api/v1/patients/me/reservations` | — | `List<ReservationResponse>` | 200 | `PATIENT` |
+| GET | `/api/v1/patients/me/reservations/{id}` | — | `ReservationResponse` | 200 | `PATIENT` |
+| POST | `/api/v1/patients/me/reservations/{id}/cancel` | `CancelReservationRequest` | `ReservationResponse` | 200 | `PATIENT` |
+| GET | `/api/v1/doctors/me/reservations` | — | `List<ReservationResponse>` | 200 | `DOCTOR` |
+| PATCH | `/api/v1/doctors/me/reservations/{id}/status` | `UpdateReservationStatusRequest` | `ReservationResponse` | 200 | `DOCTOR` |
+| GET | `/api/v1/clinic-admins/me/clinic/reservations` | — | `List<ReservationResponse>` | 200 | `CLINIC_ADMIN` |
+| PATCH | `/api/v1/clinic-admins/me/clinic/reservations/{id}/status` | `UpdateReservationStatusRequest` | `ReservationResponse` | 200 | `CLINIC_ADMIN` |
+
+```
+CreateReservationRequest(doctorId: @NotNull UUID, clinicId: UUID, dependentId: UUID, reservationType: @NotNull ReservationType, appointmentDate: @NotNull LocalDate, startTime: @NotNull LocalTime, endTime: @NotNull LocalTime, notes: @Size(max=2000))
+ReservationResponse(id, patientId, patientName, patientPhone, dependentId, dependentName, doctorId, doctorName, clinicId, clinicName, reservationType, status, appointmentDate, startTime, endTime, price, notes, cancellationReason, cancelledBy, createdAt, updatedAt)
+CancelReservationRequest(reason: @Size(max=500))
+UpdateReservationStatusRequest(status: @NotNull ReservationStatus, reason: @Size(max=500))
+```
+
 ## Error responses
 
 Every handled exception maps to a `BaseResponseBody.Fail` envelope via `HealthCareExceptionHandler`:
@@ -205,7 +227,6 @@ Every handled exception maps to a `BaseResponseBody.Fail` envelope via `HealthCa
 
 ## Not built yet (tracked, out of scope of this pass)
 
-- Reservations & appointment booking (Phase 4).
 - Notifications (Phase 5).
 - Reviews & ratings (Phase 6).
 - Platform-wide admin dashboard management views (Phase 7).

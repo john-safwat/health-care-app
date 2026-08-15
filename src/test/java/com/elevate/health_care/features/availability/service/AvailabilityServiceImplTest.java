@@ -30,11 +30,18 @@ class AvailabilityServiceImplTest {
     @Mock
     private DoctorScheduleOverrideRepository doctorScheduleOverrideRepository;
 
+    @Mock
+    private com.elevate.health_care.features.reservation.repository.ReservationRepository reservationRepository;
+
     private AvailabilityServiceImpl availabilityService;
 
     @BeforeEach
     void setUp() {
-        availabilityService = new AvailabilityServiceImpl(doctorScheduleRepository, doctorScheduleOverrideRepository);
+        availabilityService = new AvailabilityServiceImpl(
+                doctorScheduleRepository,
+                doctorScheduleOverrideRepository,
+                reservationRepository
+        );
     }
 
     @Test
