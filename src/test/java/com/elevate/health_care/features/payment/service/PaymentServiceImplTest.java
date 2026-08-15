@@ -10,12 +10,18 @@ import static org.mockito.Mockito.when;
 import com.elevate.health_care.common.exception.EntityNotFoundException;
 import com.elevate.health_care.features.admin.dto.UserSummaryResponse;
 import com.elevate.health_care.features.auth.service.UserDirectoryService;
+import com.elevate.health_care.features.payment.config.PaymentProperties;
 import com.elevate.health_care.features.payment.dto.CheckoutRequest;
 import com.elevate.health_care.features.payment.dto.PaymentResponse;
 import com.elevate.health_care.features.payment.dto.RefundRequest;
 import com.elevate.health_care.features.payment.entity.Payment;
 import com.elevate.health_care.features.payment.entity.PaymentMethod;
 import com.elevate.health_care.features.payment.entity.PaymentStatus;
+import com.elevate.health_care.features.payment.gateway.PaymentGateway;
+import com.elevate.health_care.features.payment.gateway.PaymentGatewayChargeRequest;
+import com.elevate.health_care.features.payment.gateway.PaymentGatewayChargeResponse;
+import com.elevate.health_care.features.payment.gateway.PaymentGatewayRefundRequest;
+import com.elevate.health_care.features.payment.gateway.PaymentGatewayRefundResponse;
 import com.elevate.health_care.features.payment.mapper.PaymentMapper;
 import com.elevate.health_care.features.payment.repository.PaymentRepository;
 import com.elevate.health_care.features.reservation.dto.ReservationResponse;
@@ -51,18 +57,25 @@ class PaymentServiceImplTest {
     @Mock
     private UserDirectoryService userDirectoryService;
     @Mock
+    private PaymentGateway paymentGateway;
+    @Mock
     private ApplicationEventPublisher eventPublisher;
 
+    private PaymentProperties paymentProperties;
     private PaymentMapper paymentMapper;
     private PaymentServiceImpl paymentService;
 
     @BeforeEach
     void setUp() {
+        paymentProperties = new PaymentProperties();
+        paymentProperties.setDefaultCurrency("EGP");
         paymentMapper = Mappers.getMapper(PaymentMapper.class);
         paymentService = new PaymentServiceImpl(
                 paymentRepository,
                 reservationService,
                 userDirectoryService,
+                paymentGateway,
+                paymentProperties,
                 paymentMapper,
                 eventPublisher
         );
@@ -103,6 +116,8 @@ class PaymentServiceImplTest {
 
         when(reservationService.getReservationDirect(reservationId)).thenReturn(reservation);
         when(paymentRepository.findByReservationId(reservationId)).thenReturn(Optional.empty());
+        when(paymentGateway.charge(any(PaymentGatewayChargeRequest.class)))
+                .thenReturn(new PaymentGatewayChargeResponse(true, "txn_1234567890abcdef", PaymentStatus.COMPLETED, null));
         when(paymentRepository.save(any(Payment.class))).thenAnswer(i -> {
             Payment p = i.getArgument(0);
             p.setId(UUID.randomUUID());
@@ -117,6 +132,7 @@ class PaymentServiceImplTest {
         assertEquals(PaymentStatus.COMPLETED, response.paymentStatus());
         assertEquals(BigDecimal.valueOf(350), response.amount());
         assertEquals("EGP", response.currency());
+        assertEquals("txn_1234567890abcdef", response.transactionReference());
         verify(reservationService).updateReservationStatusDirect(reservationId, ReservationStatus.CONFIRMED);
     }
 
@@ -198,9 +214,12 @@ class PaymentServiceImplTest {
         payment.setId(paymentId);
         payment.setPaymentStatus(PaymentStatus.COMPLETED);
         payment.setAmount(BigDecimal.valueOf(400));
+        payment.setTransactionReference("txn_1234567890abcdef");
         payment.setPatientId(UUID.randomUUID());
 
         when(paymentRepository.findById(paymentId)).thenReturn(Optional.of(payment));
+        when(paymentGateway.refund(any(PaymentGatewayRefundRequest.class)))
+                .thenReturn(new PaymentGatewayRefundResponse(true, PaymentStatus.REFUNDED, null));
         when(paymentRepository.save(any(Payment.class))).thenAnswer(i -> i.getArgument(0));
 
         RefundRequest request = new RefundRequest("Doctor unavailable");

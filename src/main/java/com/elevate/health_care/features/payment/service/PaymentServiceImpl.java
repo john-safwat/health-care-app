@@ -5,11 +5,17 @@ import com.elevate.health_care.features.admin.dto.UserSummaryResponse;
 import com.elevate.health_care.features.auth.service.UserDirectoryService;
 import com.elevate.health_care.features.notification.entity.NotificationType;
 import com.elevate.health_care.features.notification.event.AppointmentDomainEvent;
+import com.elevate.health_care.features.payment.config.PaymentProperties;
 import com.elevate.health_care.features.payment.dto.CheckoutRequest;
 import com.elevate.health_care.features.payment.dto.PaymentResponse;
 import com.elevate.health_care.features.payment.dto.RefundRequest;
 import com.elevate.health_care.features.payment.entity.Payment;
 import com.elevate.health_care.features.payment.entity.PaymentStatus;
+import com.elevate.health_care.features.payment.gateway.PaymentGateway;
+import com.elevate.health_care.features.payment.gateway.PaymentGatewayChargeRequest;
+import com.elevate.health_care.features.payment.gateway.PaymentGatewayChargeResponse;
+import com.elevate.health_care.features.payment.gateway.PaymentGatewayRefundRequest;
+import com.elevate.health_care.features.payment.gateway.PaymentGatewayRefundResponse;
 import com.elevate.health_care.features.payment.mapper.PaymentMapper;
 import com.elevate.health_care.features.payment.repository.PaymentRepository;
 import com.elevate.health_care.features.reservation.dto.ReservationResponse;
@@ -31,6 +37,8 @@ public class PaymentServiceImpl implements PaymentService {
     private final PaymentRepository paymentRepository;
     private final ReservationService reservationService;
     private final UserDirectoryService userDirectoryService;
+    private final PaymentGateway paymentGateway;
+    private final PaymentProperties paymentProperties;
     private final PaymentMapper paymentMapper;
     private final ApplicationEventPublisher eventPublisher;
 
@@ -52,16 +60,31 @@ public class PaymentServiceImpl implements PaymentService {
             throw new IllegalStateException("Payment for this reservation is already completed.");
         }
 
+        String currency = (paymentProperties.getDefaultCurrency() != null && !paymentProperties.getDefaultCurrency().isBlank())
+                ? paymentProperties.getDefaultCurrency()
+                : "EGP";
+
+        PaymentGatewayChargeRequest chargeRequest = new PaymentGatewayChargeRequest(
+                reservation.id(),
+                patientId,
+                reservation.price(),
+                currency,
+                request.paymentMethod()
+        );
+
+        PaymentGatewayChargeResponse chargeResponse = paymentGateway.charge(chargeRequest);
+        if (!chargeResponse.success()) {
+            throw new IllegalStateException("Payment charge failed: " + chargeResponse.errorMessage());
+        }
+
         Payment payment = existingOpt.orElseGet(Payment::new);
         payment.setReservationId(reservation.id());
         payment.setPatientId(patientId);
         payment.setAmount(reservation.price());
-        payment.setCurrency("EGP");
+        payment.setCurrency(currency);
         payment.setPaymentMethod(request.paymentMethod());
-        payment.setPaymentStatus(PaymentStatus.COMPLETED);
-        if (payment.getTransactionReference() == null) {
-            payment.setTransactionReference("txn_" + UUID.randomUUID().toString().replace("-", "").substring(0, 16));
-        }
+        payment.setPaymentStatus(chargeResponse.status() != null ? chargeResponse.status() : PaymentStatus.COMPLETED);
+        payment.setTransactionReference(chargeResponse.transactionReference());
 
         Payment savedPayment = paymentRepository.save(payment);
 
@@ -113,8 +136,22 @@ public class PaymentServiceImpl implements PaymentService {
             throw new IllegalStateException("Only completed payments can be refunded.");
         }
 
-        payment.setPaymentStatus(PaymentStatus.REFUNDED);
-        payment.setRefundReason(request != null ? request.reason() : "Refund processed by admin");
+        String reason = (request != null && request.reason() != null) ? request.reason() : "Refund processed by admin";
+
+        PaymentGatewayRefundRequest refundRequest = new PaymentGatewayRefundRequest(
+                payment.getId(),
+                payment.getTransactionReference(),
+                payment.getAmount(),
+                reason
+        );
+
+        PaymentGatewayRefundResponse refundResponse = paymentGateway.refund(refundRequest);
+        if (!refundResponse.success()) {
+            throw new IllegalStateException("Payment refund failed: " + refundResponse.errorMessage());
+        }
+
+        payment.setPaymentStatus(refundResponse.status() != null ? refundResponse.status() : PaymentStatus.REFUNDED);
+        payment.setRefundReason(reason);
 
         Payment saved = paymentRepository.save(payment);
         return buildResponse(saved);
