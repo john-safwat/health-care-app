@@ -67,7 +67,7 @@ public class ClinicAdminController {
     }
 
     @DeleteMapping("/me/clinic/doctors/{doctorId}")
-    public ResponseEntity<Void> removeDoctor(
+    public ResponseEntity<BaseResponseBody<Void>> removeDoctor(
             @AuthenticationPrincipal AppUser principal,
             @PathVariable UUID doctorId) {
         UUID clinicId = clinicAdminProfileService.getClinicId(principal.getId());
@@ -75,6 +75,7 @@ public class ClinicAdminController {
             throw new IllegalStateException("Clinic admin has not been assigned to a clinic yet");
         }
         clinicService.removeDoctorFromRoster(clinicId, doctorId);
-        return ResponseEntity.noContent().build();
+        return BaseResponseBody.toResponseEntity(
+                BaseResponseBody.success(null, "Doctor affiliation removed successfully", HttpStatus.OK));
     }
 }

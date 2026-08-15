@@ -77,19 +77,36 @@ Domain exceptions live in `common/exception/` and are mapped by `HealthCareExcep
 
 Every request DTO across `auth`/`patient`/`doctor`/`admin` now carries explicit anti-abuse bounds beyond presence/format checks: `@Size` caps on every free-text field, `List<@NotBlank @Size(...)>` element constraints plus an outer `@Size(max = ...)` list-length cap on client-submitted lists (`allergies`, `specialties`, `credentials`), `@Digits(integer = 8, fraction = 2)` on `pricePerVisit`, `@Min(1900)` on a credential's `year`. `RegisterClinicAdminRequest.permissionsLevel` and `RegisterAdminRequest.department`/`permissionsLevel` gained explicit localized message keys (`{validation.permissionsLevel.required}`, `{validation.department.required}`) — previously bare `@NotBlank` with no message key, falling back to the generic (unlocalized-in-intent) Bean Validation default. New Jakarta constraint types introduced by this pass (`NotEmpty`, `Positive`, `Min`, `Digits`) each got a bundle override added to both `messages.properties`/`messages_ar.properties`, per the project's own documented convention ([05-localization.md](05-localization.md)) of adding a constraint's key "as features start using them."
 
-## Password Reset OTP & Auth-Flow Email Security
+## 3-Step Password Reset & Auth-Flow Email Security
 
-`features/auth/` and `features/notification/` implement a non-blocking, cryptographically secure OTP password reset and auth-flow alerting pipeline:
+`features/auth/` and `features/notification/` implement a non-blocking, cryptographically secure 3-step password recovery and auth-flow alerting pipeline:
 
-- **Anti-Enumeration on `POST /api/v1/auth/forgot-password`**: Returns `204 No Content` unconditionally, whether or not the account exists. Callers cannot probe for registered email addresses.
-- **Cryptographic OTP Generation**: 6-digit numeric OTP generated strictly via `java.security.SecureRandom`. Raw OTP is **never stored** in the database (stored as SHA-256 Base64 hash, mirroring `RefreshToken.tokenHash`) and **never logged** (`CLAUDE.md` §12).
-- **Time Expiry & Single-Use**: Each OTP has a strict 10-minute expiry (`expiresAt`). Once verified, the row is marked `used = true`. Requesting a new OTP automatically invalidates/supersedes all prior unused OTPs for that user.
-- **Brute-Force & Abuse Protections**:
-  - **Request Rate Limiting**: Capped at maximum 3 OTP generation requests per hour per user account.
-  - **Attempt Lockout**: Maximum 5 failed verification attempts per OTP. Once the cap is hit, the OTP is permanently invalidated (`used = true`), preventing online brute-force attacks against the 6-digit keyspace.
-- **Session Revocation on Password Reset**: A successful password reset automatically revokes all active refresh tokens for the user in `refresh_tokens` (`RefreshTokenRepository.revokeAllByUserId`), invalidating all active sessions across devices.
-- **Password Strength Enforcement**: `ResetPasswordRequest` enforces the identical `@SecurePassword` validator constraint (HIBP pwned password checks + complexity rules) used during registration.
-- **Asynchronous After-Commit Email Dispatch**: Auth domain events (`AUTH_LOGIN`, `AUTH_REGISTER`, `AUTH_PASSWORD_RESET_OTP`, `AUTH_PASSWORD_RESET_SUCCESS`) are published on domain boundaries and handled by `AuthNotificationListener` (`@TransactionalEventListener(phase = AFTER_COMMIT)` + `@Async("notificationExecutor")`). SMTP latency or failure never impacts login, registration, or password reset operations.
+1. **Step 1: Forgot Password (`POST /api/v1/auth/forgot-password`)**:
+   - **Anti-Enumeration**: Returns `200 OK` with `BaseResponseBody<Void>` unconditionally, whether or not the account exists. Callers cannot probe for registered email addresses.
+   - **Cryptographic OTP Generation**: 6-digit numeric OTP generated strictly via `java.security.SecureRandom`. Raw OTP is **never stored** in plaintext in the database (stored as SHA-256 Base64 hash, mirroring `RefreshToken.tokenHash`) and **never logged** (`CLAUDE.md` §12).
+   - **Rate Limiting**: Capped at maximum 3 OTP generation requests per hour per user account.
+   - **Time Expiry & Superseeding**: 10-minute expiry (`expiresAt`). Requesting a new OTP automatically invalidates/supersedes all prior unused OTPs for that user.
+   - **HTML Email with Localization**: Dispatches localized Thymeleaf HTML email with plain-text fallback, styled card, and RTL support for Arabic.
+2. **Step 2: Verify OTP (`POST /api/v1/auth/verify-otp`)**:
+   - Validates the 6-digit OTP against stored SHA-256 hash.
+   - **Attempt Lockout**: Maximum 5 failed verification attempts per OTP. Once the cap is hit, the OTP is permanently invalidated (`used = true`), preventing brute-force attacks against the 6-digit keyspace.
+   - **Reset Token Issuance**: Upon successful verification, consumes the 6-digit OTP (`used = true`, `verified = true`) and mints a high-entropy 32-byte cryptographically secure opaque `resetToken` (Base64URL encoded).
+   - The token hash (`reset_token_hash`, SHA-256) is persisted on the same `password_reset_otps` session row with a 10-minute TTL (`reset_token_expires_at`).
+   - Returns `200 OK` with `VerifyOtpResponse(resetToken, expiresInSeconds: 600)`.
+3. **Step 3: Reset Password (`POST /api/v1/auth/reset-password`)**:
+   - Validates the `resetToken` against `findByResetTokenHashAndVerifiedTrue` and verifies `resetTokenExpiresAt`.
+   - **Single-Use Invalidation**: Immediately nulls `reset_token_hash` and `reset_token_expires_at` so the token cannot be reused.
+   - **Password Strength**: Updates password to `newPassword` (enforced via `@SecurePassword` validator with HIBP compromise check).
+   - **Session Revocation**: Automatically revokes all active refresh tokens for the user in `refresh_tokens` (`RefreshTokenRepository.revokeAllByUserId`), terminating active sessions across all devices.
+   - **Confirmation Email**: Publishes `AUTH_PASSWORD_RESET_SUCCESS` event, sending a security alert email to the user.
+
+## Filter-level 401 & 403 Response Envelopes
+
+Filter-level security exceptions are routed into the standard `HealthCareExceptionHandler`:
+- **`RestAuthenticationEntryPoint`** (`common/security/RestAuthenticationEntryPoint.java`) implements Spring Security's `AuthenticationEntryPoint` and intercepts unauthenticated 401 requests, delegating to `HandlerExceptionResolver`.
+- **`RestAccessDeniedHandler`** (`common/security/RestAccessDeniedHandler.java`) implements `AccessDeniedHandler` and intercepts unauthorized 403 requests (e.g. role mismatches), delegating to `HandlerExceptionResolver`.
+- Both handlers are wired into `SecurityConfig.java` via `.exceptionHandling(ex -> ex.authenticationEntryPoint(restAuthenticationEntryPoint).accessDeniedHandler(restAccessDeniedHandler))`.
+- `HealthCareExceptionHandler` handles `AuthenticationException` (401) and `AccessDeniedException` (403), ensuring every response conforms to the standard `BaseResponseBody.Fail` JSON envelope (`code`, `status`, `message`, `errors`).
 
 ## PHI/PII in logs — golden rule
 
@@ -111,20 +128,14 @@ A correlation-id filter (`common/config/CorrelationIdFilter.java`) previously as
 
 `common/exception_handler/HealthCareExceptionHandler.java` (`@RestControllerAdvice`) maps every handled exception to the `BaseResponseBody.Fail` envelope (`code` / `status` / `message` / optional `errors`). It follows the same PHI rule as logging:
 
-- The **client-facing `message` is generic** — it never contains `exception.toString()`, a raw exception message, or a stack trace. The previous generic handler leaked `exception.toString()` and the request description into the body; that is no longer the case.
+- The **client-facing `message` is generic** — it never contains `exception.toString()`, a raw exception message, or a stack trace.
 - The **detail is logged server-side only** (SLF4J, with the request path as an opaque identifier), never in the response body.
 - Request paths logged carry only opaque resource identifiers, consistent with "no PHI in URLs" (`CLAUDE.md` §11).
 - Since [05-localization.md](05-localization.md), the `message` is resolved per-request via `MessageSource` using the `Accept-Language` header (a non-PHI, non-identifying header). Translation only changes *which language* the same generic text is returned in — it does not add exception detail, and a missing/malformed message key falls back to the historical English string rather than failing the response.
 
-**Filter-level 401 — currently unfixed.** Spring Security's `ExceptionTranslationFilter` rejects unauthenticated requests before they reach MVC's exception resolver, so the `@ExceptionHandler(AuthenticationException.class)` method in `HealthCareExceptionHandler` does **not** fire for those rejections — today that means Spring's default empty-body 401 (`WWW-Authenticate: Basic realm="Realm"`), not the project's `BaseResponseBody.Fail` envelope. A `common/security/RestAuthenticationEntryPoint.java` implementing `AuthenticationEntryPoint`, wired into `SecurityConfig` via `.exceptionHandling(ex -> ex.authenticationEntryPoint(...))`, would close this gap by writing the envelope directly to the `HttpServletResponse` — **this class does not exist yet**; an earlier walkthrough ([2026-08-08_rest-401-entry-point.md](walkthroughs/2026-08-08_rest-401-entry-point.md)) documented it as built, but the file was never committed and the `SecurityConfig` that landed instead is the JWT-auth version described above. The handler-level `@ExceptionHandler(AuthenticationException.class)` is still useful and is left in place: it covers the rarer case where a `@PreAuthorize`-protected method throws an `AuthenticationException` directly and the request does reach MVC. The 403 case (`AccessDeniedException`) has the same filter-bypass issue and is likewise **not** routed through a custom `AccessDeniedHandler`.
-
-> **Open tension with `CLAUDE.md` §10:** §10 mandates `ProblemDetail` (RFC 7807) as the error envelope produced from the global handler. `BaseResponseBody.Fail` currently serves as both the success/fail wrapper and the error envelope, and carries no `timestamp`/`path` (the old `ErrorResponseDto` had both). Reconciling `ProblemDetail` vs. `Fail` is tracked as a follow-up in [2026-08-07_error-response-envelope.md](walkthroughs/2026-08-07_error-response-envelope.md).
-
 ## Known gaps (tracked, not yet addressed)
 
-- `AuthController` now exists (`login`/`refresh`/`logout`/`register/*`, `forgot-password`, `reset-password`) and issues real tokens, so the patient/doctor/admin profile controllers are reachable end-to-end with a real `Bearer` token for the first time this pass.
-- No `RestAuthenticationEntryPoint` / `AccessDeniedHandler` — filter-level 401s and 403s still use Spring's default (empty body, no JSON envelope) instead of `BaseResponseBody.Fail`. See "Filter-level 401" above.
-- **Partial JWT exception handling**: `AuthServiceImpl.refreshToken`/`logout` now catch `JwtException` from parsing a presented *refresh* token and translate it to `InvalidCredentialsException` (401) — see "Auth API" above. `JWTAuthFilter`'s own *access*-token validation path is unchanged: it routes any exception from token parsing through `HandlerExceptionResolver`, which falls through to the generic `@ExceptionHandler(Exception.class)` — **an expired or tampered access token still returns `500`, not `401`, on every non-auth endpoint.** `HealthCareExceptionHandler` still has no dedicated handler for `ExpiredJwtException`/`JwtException`/`SignatureException`.
+- **Partial JWT exception handling**: `AuthServiceImpl.refreshToken`/`logout` now catch `JwtException` from parsing a presented *refresh* token and translate it to `InvalidCredentialsException` (401) — see "Auth API" above. `JWTAuthFilter`'s own *access*-token validation path is unchanged: it routes any exception from token parsing through `HandlerExceptionResolver`, which falls through to the generic `@ExceptionHandler(Exception.class)` — an expired or tampered access token still returns `500`, not `401`, on every non-auth endpoint.
 - No refresh-token cleanup — `refresh_tokens` rows (expired or revoked) are never purged; no scheduled job exists.
 - Bulk session revocation is now implemented for password reset (`RefreshTokenRepository.revokeAllByUserId`), but no user-facing `/api/v1/auth/logout-all` endpoint exists yet.
 - No real `createdBy`/`updatedBy` actor attribution yet — `AuditorAwareImpl` returns the fixed `"System User"` until it reads `SecurityContextHolder`, which is now populated by `JWTAuthFilter` for authenticated requests — wiring `AuditorAwareImpl` to it is the remaining step.

@@ -32,6 +32,9 @@ public final class MessageKeys {
     public static final String VALIDATION_DEPARTMENT_REQUIRED = "validation.department.required";
     public static final String VALIDATION_PERMISSIONS_LEVEL_REQUIRED = "validation.permissionsLevel.required";
     public static final String VALIDATION_REFRESH_TOKEN_REQUIRED = "validation.refreshToken.required";
+    public static final String VALIDATION_OTP_REQUIRED = "validation.otp.required";
+    public static final String VALIDATION_OTP_INVALID = "validation.otp.invalid";
+    public static final String VALIDATION_RESET_TOKEN_REQUIRED = "validation.resetToken.required";
 
     // Auth-domain error messages (features/auth/service/AuthServiceImpl + HealthCareExceptionHandler).
     public static final String AUTH_INVALID_CREDENTIALS = "auth.invalidCredentials";
@@ -39,6 +42,28 @@ public final class MessageKeys {
     public static final String AUTH_PHONE_ALREADY_REGISTERED = "auth.phoneAlreadyRegistered";
     public static final String AUTH_INVALID_OTP = "auth.invalidOtp";
     public static final String AUTH_OTP_RATE_LIMIT_EXCEEDED = "auth.otpRateLimitExceeded";
+    public static final String AUTH_INVALID_RESET_TOKEN = "auth.invalidResetToken";
+
+    // Email content (features/notification/messaging/EmailMessageSender + templates).
+    public static final String EMAIL_OTP_SUBJECT = "email.otp.subject";
+    public static final String EMAIL_OTP_HEADING = "email.otp.heading";
+    public static final String EMAIL_OTP_BODY = "email.otp.body";
+    public static final String EMAIL_OTP_EXPIRY_NOTE = "email.otp.expiryNote";
+    public static final String EMAIL_OTP_IGNORE_NOTE = "email.otp.ignoreNote";
+
+    public static final String EMAIL_WELCOME_SUBJECT = "email.welcome.subject";
+    public static final String EMAIL_WELCOME_HEADING = "email.welcome.heading";
+    public static final String EMAIL_WELCOME_BODY = "email.welcome.body";
+
+    public static final String EMAIL_LOGIN_ALERT_SUBJECT = "email.loginAlert.subject";
+    public static final String EMAIL_LOGIN_ALERT_HEADING = "email.loginAlert.heading";
+    public static final String EMAIL_LOGIN_ALERT_BODY = "email.loginAlert.body";
+
+    public static final String EMAIL_PASSWORD_RESET_SUCCESS_SUBJECT = "email.passwordResetSuccess.subject";
+    public static final String EMAIL_PASSWORD_RESET_SUCCESS_HEADING = "email.passwordResetSuccess.heading";
+    public static final String EMAIL_PASSWORD_RESET_SUCCESS_BODY = "email.passwordResetSuccess.body";
+
+    public static final String EMAIL_FOOTER_COPYRIGHT = "email.footer.copyright";
 
     private MessageKeys() {
         // not instantiable

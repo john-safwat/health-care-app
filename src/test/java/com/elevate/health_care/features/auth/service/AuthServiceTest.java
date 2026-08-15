@@ -362,31 +362,31 @@ class AuthServiceTest {
         verify(eventPublisher).publishEvent(any(com.elevate.health_care.features.notification.event.AuthDomainEvent.class));
     }
 
-    // ---- resetPassword ----
+    // ---- verifyOtp ----
 
     @Test
-    void resetPassword_unknownUser_throwsInvalidOtp() {
+    void verifyOtp_unknownUser_throwsInvalidOtp() {
         when(appUserRepository.findByEmail("unknown@example.com")).thenReturn(Optional.empty());
 
         assertThrows(com.elevate.health_care.common.exception.InvalidOtpException.class,
-                () -> authService.resetPassword(new com.elevate.health_care.features.auth.dto.ResetPasswordRequest(
-                        "unknown@example.com", "123456", STRONG_PASSWORD)));
+                () -> authService.verifyOtp(new com.elevate.health_care.features.auth.dto.VerifyOtpRequest(
+                        "unknown@example.com", "123456")));
     }
 
     @Test
-    void resetPassword_noActiveOtp_throwsInvalidOtp() {
+    void verifyOtp_noActiveOtp_throwsInvalidOtp() {
         AppUser user = appUser(UserRoles.PATIENT);
         when(appUserRepository.findByEmail("patient@example.com")).thenReturn(Optional.of(user));
         when(passwordResetOtpRepository.findFirstByUserIdAndUsedFalseOrderByCreatedAtDesc(user.getId()))
                 .thenReturn(Optional.empty());
 
         assertThrows(com.elevate.health_care.common.exception.InvalidOtpException.class,
-                () -> authService.resetPassword(new com.elevate.health_care.features.auth.dto.ResetPasswordRequest(
-                        "patient@example.com", "123456", STRONG_PASSWORD)));
+                () -> authService.verifyOtp(new com.elevate.health_care.features.auth.dto.VerifyOtpRequest(
+                        "patient@example.com", "123456")));
     }
 
     @Test
-    void resetPassword_expiredOtp_throwsInvalidOtp() {
+    void verifyOtp_expiredOtp_throwsInvalidOtp() {
         AppUser user = appUser(UserRoles.PATIENT);
         when(appUserRepository.findByEmail("patient@example.com")).thenReturn(Optional.of(user));
 
@@ -397,14 +397,14 @@ class AuthServiceTest {
                 .thenReturn(Optional.of(otp));
 
         assertThrows(com.elevate.health_care.common.exception.InvalidOtpException.class,
-                () -> authService.resetPassword(new com.elevate.health_care.features.auth.dto.ResetPasswordRequest(
-                        "patient@example.com", "123456", STRONG_PASSWORD)));
+                () -> authService.verifyOtp(new com.elevate.health_care.features.auth.dto.VerifyOtpRequest(
+                        "patient@example.com", "123456")));
         assertTrue(otp.isUsed());
         verify(passwordResetOtpRepository).save(otp);
     }
 
     @Test
-    void resetPassword_maxAttemptsExceeded_throwsOtpRateLimitExceeded() {
+    void verifyOtp_maxAttemptsExceeded_throwsOtpRateLimitExceeded() {
         AppUser user = appUser(UserRoles.PATIENT);
         when(appUserRepository.findByEmail("patient@example.com")).thenReturn(Optional.of(user));
 
@@ -416,13 +416,13 @@ class AuthServiceTest {
                 .thenReturn(Optional.of(otp));
 
         assertThrows(com.elevate.health_care.common.exception.OtpRateLimitExceededException.class,
-                () -> authService.resetPassword(new com.elevate.health_care.features.auth.dto.ResetPasswordRequest(
-                        "patient@example.com", "123456", STRONG_PASSWORD)));
+                () -> authService.verifyOtp(new com.elevate.health_care.features.auth.dto.VerifyOtpRequest(
+                        "patient@example.com", "123456")));
         assertTrue(otp.isUsed());
     }
 
     @Test
-    void resetPassword_wrongOtp_incrementsAttemptCountAndThrowsInvalidOtp() {
+    void verifyOtp_wrongOtp_incrementsAttemptCountAndThrowsInvalidOtp() {
         AppUser user = appUser(UserRoles.PATIENT);
         when(appUserRepository.findByEmail("patient@example.com")).thenReturn(Optional.of(user));
 
@@ -435,15 +435,15 @@ class AuthServiceTest {
                 .thenReturn(Optional.of(otp));
 
         assertThrows(com.elevate.health_care.common.exception.InvalidOtpException.class,
-                () -> authService.resetPassword(new com.elevate.health_care.features.auth.dto.ResetPasswordRequest(
-                        "patient@example.com", "123456", STRONG_PASSWORD)));
+                () -> authService.verifyOtp(new com.elevate.health_care.features.auth.dto.VerifyOtpRequest(
+                        "patient@example.com", "123456")));
 
         assertEquals(2, otp.getAttemptCount());
         verify(passwordResetOtpRepository).save(otp);
     }
 
     @Test
-    void resetPassword_success_updatesPasswordAndRevokesSessions() {
+    void verifyOtp_success_marksVerifiedIssuesResetTokenAndBurnsOtp() {
         AppUser user = appUser(UserRoles.PATIENT);
         when(appUserRepository.findByEmail("patient@example.com")).thenReturn(Optional.of(user));
 
@@ -457,14 +457,73 @@ class AuthServiceTest {
         otp.setOtpHash(hash);
         when(passwordResetOtpRepository.findFirstByUserIdAndUsedFalseOrderByCreatedAtDesc(user.getId()))
                 .thenReturn(Optional.of(otp));
+
+        com.elevate.health_care.features.auth.dto.VerifyOtpResponse response =
+                authService.verifyOtp(new com.elevate.health_care.features.auth.dto.VerifyOtpRequest(
+                        "patient@example.com", "123456"));
+
+        assertTrue(otp.isUsed());
+        assertTrue(otp.isVerified());
+        org.junit.jupiter.api.Assertions.assertNotNull(otp.getResetTokenHash());
+        org.junit.jupiter.api.Assertions.assertNotNull(otp.getResetTokenExpiresAt());
+        org.junit.jupiter.api.Assertions.assertNotNull(response.resetToken());
+        assertEquals(600, response.expiresInSeconds());
+        verify(passwordResetOtpRepository).save(otp);
+    }
+
+    // ---- resetPassword ----
+
+    @Test
+    void resetPassword_unknownToken_throwsInvalidResetToken() {
+        when(passwordResetOtpRepository.findByResetTokenHashAndVerifiedTrue(anyString()))
+                .thenReturn(Optional.empty());
+
+        assertThrows(com.elevate.health_care.common.exception.InvalidResetTokenException.class,
+                () -> authService.resetPassword(new com.elevate.health_care.features.auth.dto.ResetPasswordRequest(
+                        "unknown-token", STRONG_PASSWORD)));
+    }
+
+    @Test
+    void resetPassword_expiredToken_throwsInvalidResetToken() {
+        AppUser user = appUser(UserRoles.PATIENT);
+        com.elevate.health_care.features.auth.enitity.PasswordResetOtp otp =
+                new com.elevate.health_care.features.auth.enitity.PasswordResetOtp();
+        otp.setUser(user);
+        otp.setVerified(true);
+        otp.setResetTokenExpiresAt(Instant.now().minusSeconds(60));
+        when(passwordResetOtpRepository.findByResetTokenHashAndVerifiedTrue(anyString()))
+                .thenReturn(Optional.of(otp));
+
+        assertThrows(com.elevate.health_care.common.exception.InvalidResetTokenException.class,
+                () -> authService.resetPassword(new com.elevate.health_care.features.auth.dto.ResetPasswordRequest(
+                        "expired-token", STRONG_PASSWORD)));
+
+        org.junit.jupiter.api.Assertions.assertNull(otp.getResetTokenHash());
+        org.junit.jupiter.api.Assertions.assertNull(otp.getResetTokenExpiresAt());
+        verify(passwordResetOtpRepository).save(otp);
+    }
+
+    @Test
+    void resetPassword_success_updatesPasswordRevokesSessionsAndInvalidatesToken() {
+        AppUser user = appUser(UserRoles.PATIENT);
+        com.elevate.health_care.features.auth.enitity.PasswordResetOtp otp =
+                new com.elevate.health_care.features.auth.enitity.PasswordResetOtp();
+        otp.setUser(user);
+        otp.setVerified(true);
+        otp.setResetTokenExpiresAt(Instant.now().plusSeconds(300));
+        otp.setResetTokenHash("valid-hash");
+        when(passwordResetOtpRepository.findByResetTokenHashAndVerifiedTrue(anyString()))
+                .thenReturn(Optional.of(otp));
         when(passwordEncoder.encode(STRONG_PASSWORD)).thenReturn("encoded-new-password");
 
         authService.resetPassword(new com.elevate.health_care.features.auth.dto.ResetPasswordRequest(
-                "patient@example.com", "123456", STRONG_PASSWORD));
+                "valid-token", STRONG_PASSWORD));
 
-        assertTrue(otp.isUsed());
         assertEquals("encoded-new-password", user.getPassword());
+        org.junit.jupiter.api.Assertions.assertNull(otp.getResetTokenHash());
+        org.junit.jupiter.api.Assertions.assertNull(otp.getResetTokenExpiresAt());
         verify(appUserRepository).save(user);
+        verify(passwordResetOtpRepository).save(otp);
         verify(refreshTokenRepository).revokeAllByUserId(user.getId());
         verify(eventPublisher).publishEvent(any(com.elevate.health_care.features.notification.event.AuthDomainEvent.class));
     }

@@ -12,7 +12,10 @@ import com.elevate.health_care.common.i18n.SupportedLocales;
 import com.elevate.health_care.features.auth.dto.AuthResponse;
 import com.elevate.health_care.features.auth.dto.ForgotPasswordRequest;
 import com.elevate.health_care.features.auth.dto.LoginRequest;
+import com.elevate.health_care.features.auth.dto.RefreshTokenRequest;
 import com.elevate.health_care.features.auth.dto.ResetPasswordRequest;
+import com.elevate.health_care.features.auth.dto.VerifyOtpRequest;
+import com.elevate.health_care.features.auth.dto.VerifyOtpResponse;
 import com.elevate.health_care.features.auth.enitity.UserRoles;
 import com.elevate.health_care.features.auth.service.AuthService;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -78,13 +81,51 @@ class AuthControllerTest {
     }
 
     @Test
-    void forgotPassword_returns204NoContent() throws Exception {
+    void logout_returns200OkWithEnvelope() throws Exception {
+        mockMvc.perform(post("/v1/auth/logout")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new RefreshTokenRequest("sample-refresh-token"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.message").value("Logged out successfully"));
+
+        verify(authService).logout(any(RefreshTokenRequest.class));
+    }
+
+    @Test
+    void forgotPassword_returns200OkWithEnvelope() throws Exception {
         mockMvc.perform(post("/v1/auth/forgot-password")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new ForgotPasswordRequest("user@example.com"))))
-                .andExpect(status().isNoContent());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200));
 
         verify(authService).forgotPassword(any(ForgotPasswordRequest.class));
+    }
+
+    @Test
+    void verifyOtp_valid_returns200Ok() throws Exception {
+        when(authService.verifyOtp(any(VerifyOtpRequest.class)))
+                .thenReturn(new VerifyOtpResponse("reset-token-abc", 600));
+
+        mockMvc.perform(post("/v1/auth/verify-otp")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new VerifyOtpRequest("user@example.com", "123456"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.resetToken").value("reset-token-abc"))
+                .andExpect(jsonPath("$.data.expiresInSeconds").value(600));
+
+        verify(authService).verifyOtp(any(VerifyOtpRequest.class));
+    }
+
+    @Test
+    void verifyOtp_invalidOtpFormat_returns400BadRequest() throws Exception {
+        mockMvc.perform(post("/v1/auth/verify-otp")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new VerifyOtpRequest("user@example.com", "invalid-otp"))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400));
     }
 
     @Test
@@ -92,7 +133,7 @@ class AuthControllerTest {
         mockMvc.perform(post("/v1/auth/reset-password")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new ResetPasswordRequest(
-                                "user@example.com", "123456", "NewStr0ng!Pass123"))))
+                                "reset-token-abc", "NewStr0ng!Pass123"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200));
 
@@ -100,11 +141,11 @@ class AuthControllerTest {
     }
 
     @Test
-    void resetPassword_invalidOtpFormat_returns400BadRequest() throws Exception {
+    void resetPassword_blankResetToken_returns400BadRequest() throws Exception {
         mockMvc.perform(post("/v1/auth/reset-password")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new ResetPasswordRequest(
-                                "user@example.com", "invalid-otp", "NewStr0ng!Pass123"))))
+                                "", "NewStr0ng!Pass123"))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(400));
     }

@@ -20,4 +20,6 @@ public interface PasswordResetOtpRepository extends JpaRepository<PasswordResetO
     @Modifying
     @Query("UPDATE PasswordResetOtp o SET o.used = true WHERE o.user.id = :userId AND o.used = false")
     void invalidateActiveOtpsForUser(@Param("userId") UUID userId);
+
+    Optional<PasswordResetOtp> findByResetTokenHashAndVerifiedTrue(String resetTokenHash);
 }

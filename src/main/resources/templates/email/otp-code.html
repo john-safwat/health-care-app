@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{email/fragments/layout :: html}">
+<body>
+    <div th:fragment="content">
+        <h2 style="margin-top: 0; color: #0f172a; font-size: 22px;" th:text="#{email.otp.heading}">Reset your password</h2>
+        <p th:text="#{email.otp.body}">Use the code below to reset your Elevate Health Care password.</p>
+        
+        <div class="otp-box">
+            <div class="otp-code" th:text="${otpCode}">123456</div>
+        </div>
+
+        <p style="font-weight: 600; color: #334155;" th:text="#{email.otp.expiryNote(${expiryMinutes != null ? expiryMinutes : 10})}">This code expires in 10 minutes.</p>
+        <p class="notice" th:text="#{email.otp.ignoreNote}">If you didn't request this, you can safely ignore this email.</p>
+    </div>
+</body>
+</html>

@@ -1,6 +1,6 @@
 # API Reference
 
-All endpoints are versioned under `/api/v1`. Every response body is a `BaseResponseBody` envelope (`code`/`status`/`message`/`data` on success, `code`/`status`/`message`/`errors` on failure) — see [01-project-overview.md](01-project-overview.md). `204` responses have no body, per HTTP semantics.
+All endpoints are versioned under `/api/v1`. Every response body is a `BaseResponseBody` envelope (`code`/`status`/`message`/`data` on success, `code`/`status`/`message`/`errors` on failure) — see [01-project-overview.md](01-project-overview.md). Empty body responses (`204 No Content`) are eliminated across the system; all successful operations return `200 OK` (or `201 Created`) with a structured JSON envelope (`data: null` for void operations).
 
 **Note on `/api` prefix:** `server.servlet.context-path=/api` (`application.properties`) already prefixes every mapping — every `@RequestMapping`/`@GetMapping`/etc. in the controllers is written *without* `/api` (e.g. `@RequestMapping("/v1/patients")`), and the container adds it back. This reference always shows the effective, client-facing path (with `/api`), matching what a caller actually requests.
 
@@ -10,15 +10,16 @@ Every endpoint except those under **Auth** requires a valid `Authorization: Bear
 
 ## Auth (`features/auth/`)
 
-No role required except where noted — `login`, `refresh`, `logout`, `register/patient`, and `register/doctor` are public (`SecurityConstants.publicApis()`); `register/clinic-admin` and `register/admin` require an authenticated `ADMIN` (`@PreAuthorize`, per-method — not self-service).
+No role required except where noted — `login`, `refresh`, `logout`, `register/patient`, `register/doctor`, `forgot-password`, `verify-otp`, and `reset-password` are public (`SecurityConstants.publicApis()`); `register/clinic-admin` and `register/admin` require an authenticated `ADMIN` (`@PreAuthorize`, per-method — not self-service).
 
 | Method | Path | Request body | Response body | Status | Role |
 |---|---|---|---|---|---|
 | POST | `/api/v1/auth/login` | `LoginRequest` | `AuthResponse` | 200 | — |
 | POST | `/api/v1/auth/refresh` | `RefreshTokenRequest` | `AuthResponse` | 200 | — |
-| POST | `/api/v1/auth/logout` | `RefreshTokenRequest` | — | 204 | — |
-| POST | `/api/v1/auth/forgot-password` | `ForgotPasswordRequest` | — | 204 | — |
-| POST | `/api/v1/auth/reset-password` | `ResetPasswordRequest` | `BaseResponseBody` | 200 | — |
+| POST | `/api/v1/auth/logout` | `RefreshTokenRequest` | `void` | 200 | — |
+| POST | `/api/v1/auth/forgot-password` | `ForgotPasswordRequest` | `void` | 200 | — |
+| POST | `/api/v1/auth/verify-otp` | `VerifyOtpRequest` | `VerifyOtpResponse` | 200 | — |
+| POST | `/api/v1/auth/reset-password` | `ResetPasswordRequest` | `void` | 200 | — |
 | POST | `/api/v1/auth/register/patient` | `RegisterPatientRequest` | `AuthResponse` | 201 (`Location: /api/v1/patients/me`) | — |
 | POST | `/api/v1/auth/register/doctor` | `RegisterDoctorRequest` | `AuthResponse` | 201 (`Location: /api/v1/doctors/me`) | — |
 | POST | `/api/v1/auth/register/clinic-admin` | `RegisterClinicAdminRequest` | `AuthResponse` | 201 | `ADMIN` |
@@ -29,7 +30,9 @@ AuthResponse(userId, email, name, roles: Set<UserRoles>, accessToken, refreshTok
 LoginRequest(email: @NotBlank @Email, password: @NotBlank @Size(max=72))
 RefreshTokenRequest(refreshToken: @NotBlank)
 ForgotPasswordRequest(email: @NotBlank @Email)
-ResetPasswordRequest(email: @NotBlank @Email, otp: @NotBlank @Pattern(regexp = "^\\d{6}$"), newPassword: @SecurePassword)
+VerifyOtpRequest(email: @NotBlank @Email, otp: @NotBlank @Pattern(regexp = "^\\d{6}$"))
+VerifyOtpResponse(resetToken, expiresInSeconds)
+ResetPasswordRequest(resetToken: @NotBlank, newPassword: @SecurePassword)
 
 RegisterPatientRequest(name, email, phone, password: @SecurePassword, dob: @Past, allergies: List<String>)
 RegisterDoctorRequest(name, email, phone, password, bio, specialties: List<String>,
@@ -42,9 +45,10 @@ RegisterAdminRequest(name, email, phone, password, department: @NotBlank, permis
 - `accessToken` — short-lived JWT, sent as `Authorization: Bearer <accessToken>` on every other endpoint.
 - `refreshToken` — longer-lived JWT, used only against `/refresh`; tracked server-side (`RefreshToken` entity, see [02-database-schema.md](02-database-schema.md)) so it can be revoked before its natural expiry.
 - `/refresh` **rotates**: the presented refresh token is revoked and a new access+refresh pair is minted and returned. Presenting an already-rotated (or unknown/logged-out) refresh token a second time is rejected as reuse — `InvalidCredentialsException` (401), same as any other failed auth.
-- `/logout` revokes the presented refresh token. Idempotent — an unknown or already-revoked token is not an error, still 204.
-- `/forgot-password`: Anti-enumeration design returns `204` unconditionally whether the account exists or not. Issues a 6-digit numeric OTP with 10-minute expiry (rate-limited to 3 requests/hour/account).
-- `/reset-password`: Validates OTP against stored SHA-256 hash (maximum 5 wrong attempts per OTP). Updates the user's password to `newPassword` (enforced via `@SecurePassword`), revokes all active refresh tokens for the user, and sends a confirmation alert email.
+- `/logout` revokes the presented refresh token. Idempotent — an unknown or already-revoked token is not an error, returns `200 OK` with `BaseResponseBody<Void>`.
+- `/forgot-password`: Anti-enumeration design returns `200 OK` unconditionally whether the account exists or not. Issues a 6-digit numeric OTP with 10-minute expiry (rate-limited to 3 requests/hour/account) sent via localized HTML email.
+- `/verify-otp`: Verifies 6-digit OTP against stored SHA-256 hash (maximum 5 wrong attempts per OTP). Upon successful verification, consumes the OTP and issues a single-use, high-entropy 32-byte opaque `resetToken` with a 10-minute TTL.
+- `/reset-password`: Validates the `resetToken` against stored SHA-256 hash. Updates the user's password to `newPassword` (enforced via `@SecurePassword`), revokes all active refresh tokens for the user, single-use invalidates the reset token, and sends a confirmation alert email.
 - `password` on `LoginRequest` is capped at 72 chars but not run through the full `@SecurePassword` complexity/HIBP policy — a stored password may predate that policy and must still authenticate.
 - `SecurePassword` (registration and reset-password DTOs) additionally caps length at 72 chars (`BCryptPasswordEncoder`'s hard hashing limit) and runs the HIBP-compromise check — see [04-security.md](04-security.md).
 
@@ -58,7 +62,7 @@ Self-service only: `patientId` is always the authenticated principal's id (`Pati
 | PATCH | `/api/v1/patients/me` | `PatientProfileUpdateRequest` | `PatientProfileResponse` | 200 |
 | POST | `/api/v1/patients/me/dependents` | `DependentRequest` | `DependentResponse` | 201 (`Location` header) |
 | PATCH | `/api/v1/patients/me/dependents/{dependentId}` | `DependentRequest` | `DependentResponse` | 200 |
-| DELETE | `/api/v1/patients/me/dependents/{dependentId}` | — | — | 204 |
+| DELETE | `/api/v1/patients/me/dependents/{dependentId}` | — | `void` | 200 |
 
 ```
 PatientProfileResponse(id, name, email, phone, dob, allergies: List<String>, insurance: InsuranceResponse, dependents: List<DependentResponse>)
@@ -81,7 +85,7 @@ Self-service only: `doctorId` is always the authenticated principal's id (`Docto
 | GET | `/api/v1/doctors/me` | — | `DoctorProfileResponse` | 200 |
 | PATCH | `/api/v1/doctors/me` | `DoctorProfileUpdateRequest` | `DoctorProfileResponse` | 200 |
 | POST | `/api/v1/doctors/me/credentials` | `CredentialRequest` | `CredentialResponse` | 201 (`Location` header) |
-| DELETE | `/api/v1/doctors/me/credentials/{credentialId}` | — | — | 204 |
+| DELETE | `/api/v1/doctors/me/credentials/{credentialId}` | — | `void` | 200 |
 | GET | `/api/v1/doctors/me/affiliations` | — | `List<DoctorAffiliationResponse>` | 200 |
 | POST | `/api/v1/doctors/me/affiliations/{id}/respond` | `AffiliationResponseRequest` | `DoctorAffiliationResponse` | 200 |
 
@@ -140,7 +144,7 @@ Scoped to the authenticated clinic admin's assigned clinic. Required role: `CLIN
 | GET | `/api/v1/clinic-admins/me` | — | `ClinicAdminProfileResponse` | 200 |
 | PATCH | `/api/v1/clinic-admins/me` | `ClinicAdminProfileUpdateRequest` | `ClinicAdminProfileResponse` | 200 |
 | POST | `/api/v1/clinic-admins/me/clinic/doctors/invite` | `InviteDoctorRequest` | `DoctorAffiliationResponse` | 201 |
-| DELETE | `/api/v1/clinic-admins/me/clinic/doctors/{doctorId}` | — | — | 204 |
+| DELETE | `/api/v1/clinic-admins/me/clinic/doctors/{doctorId}` | — | `void` | 200 |
 
 ```
 AdminProfileResponse(id, name, email, phone, department, permissionsLevel)
@@ -179,10 +183,10 @@ Doctor schedule management and public slot calculation.
 |---|---|---|---|---|---|
 | GET | `/api/v1/doctors/me/schedules` | — | `List<ScheduleResponse>` | 200 | `DOCTOR` |
 | POST | `/api/v1/doctors/me/schedules` | `CreateScheduleRequest` | `ScheduleResponse` | 201 (`Location` header) | `DOCTOR` |
-| DELETE | `/api/v1/doctors/me/schedules/{id}` | — | — | 204 | `DOCTOR` |
+| DELETE | `/api/v1/doctors/me/schedules/{id}` | — | `void` | 200 | `DOCTOR` |
 | GET | `/api/v1/doctors/me/schedules/overrides` | — | `List<ScheduleOverrideResponse>` | 200 | `DOCTOR` |
 | POST | `/api/v1/doctors/me/schedules/overrides` | `CreateScheduleOverrideRequest` | `ScheduleOverrideResponse` | 201 (`Location` header) | `DOCTOR` |
-| DELETE | `/api/v1/doctors/me/schedules/overrides/{id}` | — | — | 204 | `DOCTOR` |
+| DELETE | `/api/v1/doctors/me/schedules/overrides/{id}` | — | `void` | 200 | `DOCTOR` |
 | GET | `/api/v1/availability/doctors/{doctorId}` | — | `List<AvailableSlotDto>` | 200 | Public |
 
 ```

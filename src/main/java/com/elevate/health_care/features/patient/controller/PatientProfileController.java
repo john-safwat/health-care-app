@@ -76,9 +76,10 @@ public class PatientProfileController {
     }
 
     @DeleteMapping("/me/dependents/{dependentId}")
-    public ResponseEntity<Void> removeDependent(
+    public ResponseEntity<BaseResponseBody<Void>> removeDependent(
             @AuthenticationPrincipal AppUser principal, @PathVariable UUID dependentId) {
         patientProfileService.removeDependent(principal.getId(), dependentId);
-        return ResponseEntity.noContent().build();
+        return BaseResponseBody.toResponseEntity(
+                BaseResponseBody.success(null, "Dependent removed successfully", HttpStatus.OK));
     }
 }

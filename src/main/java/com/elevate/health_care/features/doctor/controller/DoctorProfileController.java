@@ -67,10 +67,11 @@ public class DoctorProfileController {
     }
 
     @DeleteMapping("/me/credentials/{credentialId}")
-    public ResponseEntity<Void> removeCredential(
+    public ResponseEntity<BaseResponseBody<Void>> removeCredential(
             @AuthenticationPrincipal AppUser principal, @PathVariable UUID credentialId) {
         doctorProfileService.removeCredential(principal.getId(), credentialId);
-        return ResponseEntity.noContent().build();
+        return BaseResponseBody.toResponseEntity(
+                BaseResponseBody.success(null, "Credential removed successfully", HttpStatus.OK));
     }
 
     @GetMapping("/me/affiliations")

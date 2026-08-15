@@ -40,11 +40,17 @@ public class SecurityConfig {
 
     private final SecurityConstants securityConstants;
     private final JWTAuthFilter jwtAuthFilter;
+    private final com.elevate.health_care.common.security.RestAuthenticationEntryPoint restAuthenticationEntryPoint;
+    private final com.elevate.health_care.common.security.RestAccessDeniedHandler restAccessDeniedHandler;
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         return http
                 .csrf(AbstractHttpConfigurer::disable)
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint(restAuthenticationEntryPoint)
+                        .accessDeniedHandler(restAccessDeniedHandler)
+                )
                 .authorizeHttpRequests(request -> request
                         .requestMatchers(securityConstants.publicApis()).permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.GET,

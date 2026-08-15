@@ -133,10 +133,12 @@ class DoctorScheduleControllerTest {
     }
 
     @Test
-    void deleteSchedule_returns204NoContent() throws Exception {
+    void deleteSchedule_returns200OkWithEnvelope() throws Exception {
         UUID scheduleId = UUID.randomUUID();
 
         mockMvc.perform(delete("/v1/doctors/me/schedules/{id}", scheduleId))
-                .andExpect(status().isNoContent());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.message").value("Schedule deleted successfully"));
     }
 }

@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{email/fragments/layout :: html}">
+<body>
+    <div th:fragment="content">
+        <span class="badge" style="background-color: #fef3c7; color: #92400e;">Security Alert</span>
+        <h2 style="margin-top: 0; color: #0f172a; font-size: 22px;" th:text="#{email.loginAlert.heading}">New sign-in detected</h2>
+        <p th:text="#{email.loginAlert.body(${name != null ? name : 'User'})}">Hello, you just signed in to your Elevate Health Care account.</p>
+        <p class="notice">If this was you, no action is needed. If you did not sign in recently, please reset your password immediately or contact our support team.</p>
+    </div>
+</body>
+</html>

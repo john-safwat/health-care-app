@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{email/fragments/layout :: html}">
+<body>
+    <div th:fragment="content">
+        <span class="badge">Elevate Health Care</span>
+        <h2 style="margin-top: 0; color: #0f172a; font-size: 22px;" th:text="#{email.welcome.heading(${name != null ? name : 'User'})}">Welcome!</h2>
+        <p th:text="#{email.welcome.body}">Your account has been created successfully.</p>
+        <p style="color: #475569; font-size: 14px;">You can now log in to manage your appointments, view medical profiles, and connect with healthcare providers.</p>
+    </div>
+</body>
+</html>

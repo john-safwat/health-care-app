@@ -1,6 +1,8 @@
 package com.elevate.health_care.features.notification.event;
 
 import com.elevate.health_care.features.notification.entity.NotificationType;
+import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 
 public record AuthDomainEvent(
@@ -8,6 +10,7 @@ public record AuthDomainEvent(
         String email,
         String name,
         NotificationType eventType,
-        String subject,
-        String message
+        Locale locale,
+        Map<String, Object> templateVariables
 ) {}
+

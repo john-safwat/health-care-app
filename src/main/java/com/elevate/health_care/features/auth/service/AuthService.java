@@ -9,6 +9,8 @@ import com.elevate.health_care.features.auth.dto.RegisterClinicAdminRequest;
 import com.elevate.health_care.features.auth.dto.RegisterDoctorRequest;
 import com.elevate.health_care.features.auth.dto.RegisterPatientRequest;
 import com.elevate.health_care.features.auth.dto.ResetPasswordRequest;
+import com.elevate.health_care.features.auth.dto.VerifyOtpRequest;
+import com.elevate.health_care.features.auth.dto.VerifyOtpResponse;
 
 /**
  * Authentication + registration for all four roles. {@link AuthServiceImpl} is the sole
@@ -47,7 +49,15 @@ public interface AuthService {
     void forgotPassword(ForgotPasswordRequest request);
 
     /**
-     * Resets the user's password using a valid, unexpired OTP and revokes all existing sessions.
+     * Verifies an OTP issued by {@link #forgotPassword}. On success, invalidates the OTP
+     * (single-use) and issues a short-lived, single-use reset token the client exchanges
+     * for the actual password change via {@link #resetPassword}. Anti-enumeration: a
+     * non-existent email fails with the same InvalidOtpException as a wrong code.
+     */
+    VerifyOtpResponse verifyOtp(VerifyOtpRequest request);
+
+    /**
+     * Resets the user's password using a valid, unexpired reset token and revokes all existing sessions.
      */
     void resetPassword(ResetPasswordRequest request);
 }

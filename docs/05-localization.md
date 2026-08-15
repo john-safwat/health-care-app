@@ -76,8 +76,17 @@ No feature package exists yet that owns translatable content (e.g. a doctor spec
 - The response DTO exposes only the resolved string for the request's locale (e.g. `SpecialtyResponse(id, name)`), never every locale column — consistent with CLAUDE.md §7 (a DTO exposes only what the consumer needs).
 - Adding a locale later means adding its column(s) via a new Flyway migration (`ALTER TABLE ... ADD COLUMN name_<lang> ...`, backfilled or nullable per CLAUDE.md §5.3's zero-downtime rules) to every table that has suffixed columns — there's no single place that lists them, so grep for the existing locale's column name (e.g. `_en`) across `db/migration/` when adding a new language.
 
+## Email Notification Localization & HTML Templates
+
+All email communications dispatched through `features/notification/` are fully localized into English and Arabic with responsive HTML formatting and RTL support:
+
+- **Async Event Boundary & Publish-Time Locale Capture**: Asynchronous event listeners (`@Async` on `notificationExecutor`) execute on a different thread than the HTTP request and cannot read `LocaleContextHolder` after request completion. The client's preferred locale (`LocaleContextHolder.getLocale()`) is captured at event publication time in `AuthServiceImpl` and passed via `AuthDomainEvent` to `AuthNotificationListener`.
+- **Thymeleaf HTML Templates**: Templates under `src/main/resources/templates/email/` (`otp-code.html`, `welcome.html`, `login-alert.html`, `password-reset-success.html`) inherit from `fragments/layout.html`.
+- **Dynamic RTL / LTR Direction**: The layout shell automatically applies `dir="rtl"` and `lang="ar"` when `#locale.language == 'ar'` (or `dir="ltr"` / `lang="en"` otherwise).
+- **Localized String Resolution**: Static headings, instructions, copyright text, and notices in the templates are resolved directly from `messages.properties` and `messages_ar.properties` via Thymeleaf's `#{...}` syntax.
+- **Multipart Email with Plain-Text Fallback**: `EmailMessageSender` constructs a `MimeMessage` containing both plain-text fallback (resolved via `MessageSource`) and rendered HTML body.
+
 ## Known limitations
 
-- No end-to-end (`MockMvc`) test exercises `Accept-Language` through a real controller yet — there are no feature controllers to test against. Add one alongside the first real endpoint, asserting the header changes the response body's `message`/field content.
-- No stored per-user language preference — locale is derived from the header on every request. Once `auth`/patient profiles exist, a preference could override the header, but that's an explicit future change to `LocalizationConfig`, not implemented speculatively today.
+- No stored per-user language preference — locale is derived from the `Accept-Language` header on every request. Once a stored preference field is introduced, it can override the header.
 - Localized messages don't change the "no leakage to the client" rule — see [04-security.md](04-security.md#error-responses--no-leakage-to-the-client).

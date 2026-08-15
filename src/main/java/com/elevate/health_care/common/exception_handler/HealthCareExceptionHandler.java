@@ -154,6 +154,16 @@ public class HealthCareExceptionHandler {
                 null));
     }
 
+    @ExceptionHandler(com.elevate.health_care.common.exception.InvalidResetTokenException.class)
+    public ResponseEntity<BaseResponseBody<Object>> handleInvalidResetToken(
+            com.elevate.health_care.common.exception.InvalidResetTokenException exception, WebRequest webRequest, Locale locale) {
+        log.warn("Invalid reset token attempt on {}", webRequest.getDescription(false));
+        return BaseResponseBody.toResponseEntity(BaseResponseBody.fail(
+                HttpStatus.BAD_REQUEST,
+                messageFor(MessageKeys.AUTH_INVALID_RESET_TOKEN, "Invalid or expired reset token. Please request a new one.", locale),
+                null));
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<BaseResponseBody<Object>> handleValidationException(
             MethodArgumentNotValidException exception, WebRequest webRequest, Locale locale) {

@@ -54,11 +54,12 @@ public class DoctorScheduleController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteSchedule(
+    public ResponseEntity<BaseResponseBody<Void>> deleteSchedule(
             @AuthenticationPrincipal AppUser user,
             @PathVariable UUID id) {
         doctorScheduleService.deleteSchedule(user.getId(), id);
-        return ResponseEntity.noContent().build();
+        return BaseResponseBody.toResponseEntity(
+                BaseResponseBody.success(null, "Schedule deleted successfully", HttpStatus.OK));
     }
 
     @GetMapping("/overrides")
@@ -79,10 +80,11 @@ public class DoctorScheduleController {
     }
 
     @DeleteMapping("/overrides/{id}")
-    public ResponseEntity<Void> deleteOverride(
+    public ResponseEntity<BaseResponseBody<Void>> deleteOverride(
             @AuthenticationPrincipal AppUser user,
             @PathVariable UUID id) {
         doctorScheduleService.deleteOverride(user.getId(), id);
-        return ResponseEntity.noContent().build();
+        return BaseResponseBody.toResponseEntity(
+                BaseResponseBody.success(null, "Schedule override deleted successfully", HttpStatus.OK));
     }
 }

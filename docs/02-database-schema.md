@@ -285,9 +285,9 @@ Entity: `features/auth/enitity/RefreshToken.java`. `@ManyToOne` (unidirectional 
 
 One row is inserted every time a token pair is minted (login, any `register*`, or a successful `/refresh`); rotating a refresh token flips the presented row's `revoked` to `true` rather than deleting it (so reuse of an already-rotated token can be detected and rejected — see `AuthServiceImpl.refreshToken`). No scheduled cleanup job exists yet — rows accumulate indefinitely; purging expired/revoked rows is a known follow-up.
 
-### `password_reset_otps` — short-lived password reset OTP storage
+### `password_reset_otps` — short-lived password reset OTP & reset token storage
 Entity: `features/auth/enitity/PasswordResetOtp.java`. `@ManyToOne` (unidirectional) to `users`.
-Migration: `V12__create_password_reset_otp_table.sql`.
+Migrations: `V12__create_password_reset_otp_table.sql`, `V13__add_reset_token_to_password_reset_otps.sql`.
 
 | column | type | notes |
 | --- | --- | --- |
@@ -295,11 +295,14 @@ Migration: `V12__create_password_reset_otp_table.sql`.
 | `user_id` | uuid FK → `users.id`, not null | references `users.id` (`ON DELETE CASCADE`) |
 | `otp_hash` | varchar(64), not null | SHA-256 + Base64 of the 6-digit numeric OTP (raw OTP is never stored or logged) |
 | `expires_at` | timestamptz, not null | 10-minute expiry |
-| `used` | boolean, not null, default `false` | flipped to `true` upon successful password reset, or when superseded / expired |
+| `used` | boolean, not null, default `false` | flipped to `true` upon successful OTP verification or expiration / lockout |
 | `attempt_count` | integer, not null, default `0` | tracks verification attempts (capped at 5 before lockout) |
+| `verified` | boolean, not null, default `false` | flipped to `true` when 6-digit OTP is verified via `/v1/auth/verify-otp` |
+| `reset_token_hash` | varchar(64) | SHA-256 + Base64 of opaque 32-byte reset token issued upon OTP verification; nulled upon password reset |
+| `reset_token_expires_at` | timestamptz | 10-minute TTL from time of OTP verification |
 | `created_at` | timestamptz, not null | `@CreationTimestamp` |
 
-Index: `idx_password_reset_otps_lookup` on `(user_id, used, expires_at)`.
+Indexes: `idx_password_reset_otps_lookup` on `(user_id, used, expires_at)`, `idx_password_reset_otps_reset_token` on `(reset_token_hash)`.
 
 ## Notes
 
@@ -307,5 +310,5 @@ Index: `idx_password_reset_otps_lookup` on `(user_id, used, expires_at)`.
 - `@MapsId` one-to-one associations default to `LAZY` (`CLAUDE.md` §5.2).
 - The `users.email` / `users.phone` unique constraints are the authority for duplicate-registration detection — `AuthServiceImpl` catches `DataIntegrityViolationException` and rethrows a typed domain exception rather than pre-checking with a SELECT (`CLAUDE.md` §10).
 - Identity equality on every entity is by database `id` only (no `@Data` on entities — `CLAUDE.md` §5.2).
-- Schema evolution is managed via Flyway migrations (`V1` through `V12`) with Hibernate `ddl-auto=validate`.
+- Schema evolution is managed via Flyway migrations (`V1` through `V13`) with Hibernate `ddl-auto=validate`.
 - **`spring.flyway.baseline-on-migrate=true` / `baseline-version=1` gotcha:** on any database Flyway finds non-empty with no `flyway_schema_history` table, it *stamps* a baseline row for `V1` without ever executing `V1`'s SQL. If such a database is later found to be missing one of `V1`'s tables (observed for `doctor_profiles_specialties` — see `docs/walkthroughs/2026-08-15_repair-baseline-missing-tables.md`), Flyway will never (re)create it, since `V1` is skipped and no later migration re-declares it. `V11__repair_baseline_missing_tables.sql` re-issues every `V1` table as `CREATE TABLE IF NOT EXISTS` to close that gap — safe no-op wherever `V1` actually ran, backfill wherever it didn't.

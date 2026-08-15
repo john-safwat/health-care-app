@@ -178,14 +178,16 @@ class ClinicAdminControllerTest {
     }
 
     @Test
-    void removeDoctor_returns204NoContent() throws Exception {
+    void removeDoctor_returns200OkWithEnvelope() throws Exception {
         UUID clinicId = UUID.randomUUID();
         UUID doctorId = UUID.randomUUID();
 
         when(clinicAdminProfileService.getClinicId(mockPrincipal.getId())).thenReturn(clinicId);
 
         mockMvc.perform(delete("/v1/clinic-admins/me/clinic/doctors/{doctorId}", doctorId))
-                .andExpect(status().isNoContent());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.message").value("Doctor affiliation removed successfully"));
 
         verify(clinicService).removeDoctorFromRoster(clinicId, doctorId);
     }

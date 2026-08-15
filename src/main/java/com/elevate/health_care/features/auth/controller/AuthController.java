@@ -10,6 +10,8 @@ import com.elevate.health_care.features.auth.dto.RegisterClinicAdminRequest;
 import com.elevate.health_care.features.auth.dto.RegisterDoctorRequest;
 import com.elevate.health_care.features.auth.dto.RegisterPatientRequest;
 import com.elevate.health_care.features.auth.dto.ResetPasswordRequest;
+import com.elevate.health_care.features.auth.dto.VerifyOtpRequest;
+import com.elevate.health_care.features.auth.dto.VerifyOtpResponse;
 import com.elevate.health_care.features.auth.service.AuthService;
 import jakarta.validation.Valid;
 import java.net.URI;
@@ -29,8 +31,8 @@ import org.springframework.web.bind.annotation.RestController;
  * {@code /api/v1/auth/...}.
  *
  * <p>{@link #login}, {@link #refresh}, {@link #logout}, {@link #registerPatient},
- * {@link #registerDoctor}, {@link #forgotPassword}, and {@link #resetPassword} are public
- * ({@code SecurityConstants.publicApis()}).
+ * {@link #registerDoctor}, {@link #forgotPassword}, {@link #verifyOtp}, and {@link #resetPassword}
+ * are public ({@code SecurityConstants.publicApis()}).
  * {@link #registerClinicAdmin} and {@link #registerAdmin} are not self-service — they require an
  * authenticated {@code ADMIN}, enforced per-method since this controller (unlike the
  * role-profile controllers) mixes public and authenticated endpoints.
@@ -58,15 +60,24 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
-    public ResponseEntity<Void> logout(@Valid @RequestBody RefreshTokenRequest request) {
+    public ResponseEntity<BaseResponseBody<Void>> logout(@Valid @RequestBody RefreshTokenRequest request) {
         authService.logout(request);
-        return ResponseEntity.noContent().build();
+        return BaseResponseBody.toResponseEntity(
+                BaseResponseBody.success(null, "Logged out successfully", HttpStatus.OK));
     }
 
     @PostMapping("/forgot-password")
-    public ResponseEntity<Void> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
+    public ResponseEntity<BaseResponseBody<Void>> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
         authService.forgotPassword(request);
-        return ResponseEntity.noContent().build();
+        return BaseResponseBody.toResponseEntity(
+                BaseResponseBody.success(null, "If the email is registered, a password reset code has been sent", HttpStatus.OK));
+    }
+
+    @PostMapping("/verify-otp")
+    public ResponseEntity<BaseResponseBody<VerifyOtpResponse>> verifyOtp(@Valid @RequestBody VerifyOtpRequest request) {
+        VerifyOtpResponse response = authService.verifyOtp(request);
+        return BaseResponseBody.toResponseEntity(
+                BaseResponseBody.success(response, "OTP verified successfully", HttpStatus.OK));
     }
 
     @PostMapping("/reset-password")
