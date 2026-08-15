@@ -81,9 +81,11 @@ public class PaymentServiceImpl implements PaymentService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<PaymentResponse> getMyPayments(UUID patientId) {
-        List<Payment> payments = paymentRepository.findByPatientIdOrderByCreatedAtDesc(patientId);
-        return payments.stream().map(this::buildResponse).toList();
+    public org.springframework.data.domain.Page<PaymentResponse> getMyPayments(
+            UUID patientId, org.springframework.data.domain.Pageable pageable) {
+        org.springframework.data.domain.Page<Payment> payments =
+                paymentRepository.findByPatientIdOrderByCreatedAtDesc(patientId, pageable);
+        return payments.map(this::buildResponse);
     }
 
     @Override
@@ -123,9 +125,11 @@ public class PaymentServiceImpl implements PaymentService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<PaymentResponse> listAllPayments() {
-        List<Payment> payments = paymentRepository.findAllByOrderByCreatedAtDesc();
-        return payments.stream().map(this::buildResponse).toList();
+    public org.springframework.data.domain.Page<PaymentResponse> listAllPayments(
+            org.springframework.data.domain.Pageable pageable) {
+        org.springframework.data.domain.Page<Payment> payments =
+                paymentRepository.findAllByOrderByCreatedAtDesc(pageable);
+        return payments.map(this::buildResponse);
     }
 
     private PaymentResponse buildResponse(Payment payment) {

@@ -3,18 +3,19 @@ package com.elevate.health_care.features.review.service;
 import com.elevate.health_care.features.review.dto.CreateReviewRequest;
 import com.elevate.health_care.features.review.dto.ReviewResponse;
 import com.elevate.health_care.features.review.dto.ReviewSummaryResponse;
-import java.util.List;
 import java.util.UUID;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 public interface ReviewService {
 
     ReviewResponse createReview(UUID patientId, CreateReviewRequest request);
 
-    ReviewSummaryResponse getDoctorReviews(UUID doctorId);
+    ReviewSummaryResponse getDoctorReviews(UUID doctorId, Pageable pageable);
 
-    ReviewSummaryResponse getClinicReviews(UUID clinicId);
+    ReviewSummaryResponse getClinicReviews(UUID clinicId, Pageable pageable);
 
-    List<ReviewResponse> listMyReviews(UUID patientId);
+    Page<ReviewResponse> listMyReviews(UUID patientId, Pageable pageable);
 
     void deleteReview(UUID patientId, UUID reviewId);
 }

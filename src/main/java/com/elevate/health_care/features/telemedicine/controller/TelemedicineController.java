@@ -60,10 +60,11 @@ public class TelemedicineController {
     }
 
     @GetMapping("/sessions/{id}/messages")
-    public ResponseEntity<BaseResponseBody<List<TelemedicineMessageResponse>>> listMessages(
+    public ResponseEntity<BaseResponseBody<org.springframework.data.domain.Page<TelemedicineMessageResponse>>> listMessages(
             @AuthenticationPrincipal AppUser user,
-            @PathVariable UUID id) {
-        List<TelemedicineMessageResponse> response = telemedicineService.listMessages(user.getId(), id);
+            @PathVariable UUID id,
+            org.springframework.data.domain.Pageable pageable) {
+        org.springframework.data.domain.Page<TelemedicineMessageResponse> response = telemedicineService.listMessages(user.getId(), id, pageable);
         return BaseResponseBody.toResponseEntity(BaseResponseBody.success(response, "OK", HttpStatus.OK));
     }
 

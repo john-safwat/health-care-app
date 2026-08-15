@@ -39,12 +39,13 @@ public class NotificationServiceImpl implements NotificationService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<NotificationResponse> listMyNotifications(UUID recipientId, Boolean unreadOnly) {
-        List<Notification> list = (unreadOnly != null && unreadOnly)
-                ? notificationRepository.findByRecipientIdAndIsReadFalseOrderByCreatedAtDesc(recipientId)
-                : notificationRepository.findByRecipientIdOrderByCreatedAtDesc(recipientId);
+    public org.springframework.data.domain.Page<NotificationResponse> listMyNotifications(
+            UUID recipientId, Boolean unreadOnly, org.springframework.data.domain.Pageable pageable) {
+        org.springframework.data.domain.Page<Notification> page = (unreadOnly != null && unreadOnly)
+                ? notificationRepository.findByRecipientIdAndIsReadFalseOrderByCreatedAtDesc(recipientId, pageable)
+                : notificationRepository.findByRecipientIdOrderByCreatedAtDesc(recipientId, pageable);
 
-        return list.stream().map(notificationMapper::toResponse).toList();
+        return page.map(notificationMapper::toResponse);
     }
 
     @Override

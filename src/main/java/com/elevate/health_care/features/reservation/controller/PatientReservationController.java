@@ -47,10 +47,12 @@ public class PatientReservationController {
     }
 
     @GetMapping
-    public ResponseEntity<BaseResponseBody<List<ReservationResponse>>> listMyReservations(
+    public ResponseEntity<BaseResponseBody<org.springframework.data.domain.Page<ReservationResponse>>> listMyReservations(
             @AuthenticationPrincipal AppUser user,
-            @RequestParam(required = false) ReservationStatus status) {
-        List<ReservationResponse> response = reservationService.listPatientReservations(user.getId(), status);
+            @RequestParam(required = false) ReservationStatus status,
+            org.springframework.data.domain.Pageable pageable) {
+        org.springframework.data.domain.Page<ReservationResponse> response =
+                reservationService.listPatientReservations(user.getId(), status, pageable);
         return BaseResponseBody.toResponseEntity(BaseResponseBody.success(response, "OK", HttpStatus.OK));
     }
 

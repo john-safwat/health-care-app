@@ -40,6 +40,7 @@ class SearchControllerTest {
         messageSource.setDefaultEncoding("UTF-8");
 
         mockMvc = MockMvcBuilders.standaloneSetup(new SearchController(searchService))
+                .setCustomArgumentResolvers(new org.springframework.data.web.PageableHandlerMethodArgumentResolver())
                 .setControllerAdvice(new HealthCareExceptionHandler(messageSource))
                 .build();
     }
@@ -58,7 +59,8 @@ class SearchControllerTest {
                 List.of()
         );
 
-        when(searchService.searchDoctors(any(DoctorSearchCriteria.class))).thenReturn(List.of(doc));
+        when(searchService.searchDoctors(any(DoctorSearchCriteria.class), any()))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(doc), org.springframework.data.domain.PageRequest.of(0, 10), 1));
 
         mockMvc.perform(get("/v1/search/doctors")
                         .param("specialty", "CARDIOLOGY")
@@ -66,8 +68,8 @@ class SearchControllerTest {
                         .param("maxPrice", "600"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
-                .andExpect(jsonPath("$.data[0].name").value("Dr. John Doe"))
-                .andExpect(jsonPath("$.data[0].specialties[0]").value("CARDIOLOGY"));
+                .andExpect(jsonPath("$.data.content[0].name").value("Dr. John Doe"))
+                .andExpect(jsonPath("$.data.content[0].specialties[0]").value("CARDIOLOGY"));
     }
 
     @Test
@@ -85,13 +87,14 @@ class SearchControllerTest {
                 BigDecimal.valueOf(4.8)
         );
 
-        when(searchService.searchClinics(any(ClinicSearchCriteria.class))).thenReturn(List.of(clinic));
+        when(searchService.searchClinics(any(ClinicSearchCriteria.class), any()))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(clinic), org.springframework.data.domain.PageRequest.of(0, 10), 1));
 
         mockMvc.perform(get("/v1/search/clinics")
                         .param("city", "Cairo"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
-                .andExpect(jsonPath("$.data[0].name").value("Al-Shifa Clinic"))
-                .andExpect(jsonPath("$.data[0].address.city").value("Cairo"));
+                .andExpect(jsonPath("$.data.content[0].name").value("Al-Shifa Clinic"))
+                .andExpect(jsonPath("$.data.content[0].address.city").value("Cairo"));
     }
 }

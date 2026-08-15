@@ -42,9 +42,10 @@ public class PatientPaymentController {
     }
 
     @GetMapping
-    public ResponseEntity<BaseResponseBody<List<PaymentResponse>>> getMyPayments(
-            @AuthenticationPrincipal AppUser principal) {
-        List<PaymentResponse> response = paymentService.getMyPayments(principal.getId());
+    public ResponseEntity<BaseResponseBody<org.springframework.data.domain.Page<PaymentResponse>>> getMyPayments(
+            @AuthenticationPrincipal AppUser principal,
+            org.springframework.data.domain.Pageable pageable) {
+        org.springframework.data.domain.Page<PaymentResponse> response = paymentService.getMyPayments(principal.getId(), pageable);
         return BaseResponseBody.toResponseEntity(BaseResponseBody.success(response, "OK", HttpStatus.OK));
     }
 }

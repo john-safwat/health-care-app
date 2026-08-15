@@ -156,10 +156,12 @@ class PaymentServiceImplTest {
         p.setAmount(BigDecimal.valueOf(200));
         p.setPaymentStatus(PaymentStatus.COMPLETED);
 
-        when(paymentRepository.findByPatientIdOrderByCreatedAtDesc(patientId)).thenReturn(List.of(p));
+        org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(0, 10);
+        when(paymentRepository.findByPatientIdOrderByCreatedAtDesc(patientId, pageable))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(p)));
 
-        List<PaymentResponse> list = paymentService.getMyPayments(patientId);
-        assertEquals(1, list.size());
-        assertEquals(BigDecimal.valueOf(200), list.get(0).amount());
+        org.springframework.data.domain.Page<PaymentResponse> list = paymentService.getMyPayments(patientId, pageable);
+        assertEquals(1, list.getContent().size());
+        assertEquals(BigDecimal.valueOf(200), list.getContent().get(0).amount());
     }
 }

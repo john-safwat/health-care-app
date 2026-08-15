@@ -32,10 +32,12 @@ public class NotificationController {
     private final NotificationService notificationService;
 
     @GetMapping
-    public ResponseEntity<BaseResponseBody<List<NotificationResponse>>> listMyNotifications(
+    public ResponseEntity<BaseResponseBody<org.springframework.data.domain.Page<NotificationResponse>>> listMyNotifications(
             @AuthenticationPrincipal AppUser user,
-            @RequestParam(required = false) Boolean unreadOnly) {
-        List<NotificationResponse> response = notificationService.listMyNotifications(user.getId(), unreadOnly);
+            @RequestParam(required = false) Boolean unreadOnly,
+            org.springframework.data.domain.Pageable pageable) {
+        org.springframework.data.domain.Page<NotificationResponse> response =
+                notificationService.listMyNotifications(user.getId(), unreadOnly, pageable);
         return BaseResponseBody.toResponseEntity(BaseResponseBody.success(response, "OK", HttpStatus.OK));
     }
 

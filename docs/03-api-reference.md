@@ -120,10 +120,10 @@ Platform overview, clinic approval moderation, user directory, and self-service 
 | GET | `/api/v1/admins/me` | — | `AdminProfileResponse` | 200 |
 | PATCH | `/api/v1/admins/me` | `AdminProfileUpdateRequest` | `AdminProfileResponse` | 200 |
 | GET | `/api/v1/admins/dashboard/stats` | — | `DashboardStatsResponse` | 200 |
-| GET | `/api/v1/admins/clinics` | — (`status` query param) | `List<ClinicResponse>` | 200 |
+| GET | `/api/v1/admins/clinics` | — (`status`, `pageable`) | `Page<ClinicResponse>` | 200 |
 | PATCH | `/api/v1/admins/clinics/{id}/approve` | — | `ClinicResponse` | 200 |
 | PATCH | `/api/v1/admins/clinics/{id}/reject` | `ClinicApprovalRequest` | `ClinicResponse` | 200 |
-| GET | `/api/v1/admins/users` | — (`role`, `search` query params) | `List<UserSummaryResponse>` | 200 |
+| GET | `/api/v1/admins/users` | — (`role`, `search`, `pageable`) | `Page<UserSummaryResponse>` | 200 |
 | DELETE | `/api/v1/admins/reviews/{id}` | — | `void` | 200 |
 
 ### Clinic Admin (`/api/v1/clinic-admins`)
@@ -189,12 +189,12 @@ AvailableSlotDto(date, startTime, endTime, doctorId, clinicId)
 
 ## Search (`features/availability/`)
 
-Multi-criteria public search for doctors and clinics.
+Multi-criteria public search for doctors and clinics powered by DB-level JPA Specifications and pagination (`page`, `size`, `sort`).
 
 | Method | Path | Query Parameters | Response body | Status | Role |
 |---|---|---|---|---|---|
-| GET | `/api/v1/search/doctors` | `query`, `specialty`, `clinicId`, `city`, `minPrice`, `maxPrice`, `availableDate` | `List<DoctorSearchResult>` | 200 | Public |
-| GET | `/api/v1/search/clinics` | `query`, `specialty`, `city` | `List<ClinicSearchResult>` | 200 | Public |
+| GET | `/api/v1/search/doctors` | `query`, `specialty`, `clinicId`, `city`, `minPrice`, `maxPrice`, `availableDate`, `pageable` | `Page<DoctorSearchResult>` | 200 | Public |
+| GET | `/api/v1/search/clinics` | `query`, `specialty`, `city`, `pageable` | `Page<ClinicSearchResult>` | 200 | Public |
 
 ```
 DoctorSearchResult(doctorId, name, email, phone, bio, specialties: List<String>, pricePerVisit, affiliatedClinicIds: List<UUID>)
@@ -203,17 +203,17 @@ ClinicSearchResult(clinicId, name, address: AddressDto, phone, specialties: List
 
 ## Reservations & Appointments (`features/reservation/`)
 
-Patient appointment booking, doctor schedule review, and clinic appointment management.
+Patient appointment booking, doctor schedule review, and clinic appointment management with DB pagination.
 
 | Method | Path | Request body | Response body | Status | Role |
 |---|---|---|---|---|---|
 | POST | `/api/v1/patients/me/reservations` | `CreateReservationRequest` | `ReservationResponse` | 201 (`Location` header) / 409 Conflict | `PATIENT` |
-| GET | `/api/v1/patients/me/reservations` | — | `List<ReservationResponse>` | 200 | `PATIENT` |
+| GET | `/api/v1/patients/me/reservations` | — (`status`, `pageable`) | `Page<ReservationResponse>` | 200 | `PATIENT` |
 | GET | `/api/v1/patients/me/reservations/{id}` | — | `ReservationResponse` | 200 | `PATIENT` |
 | POST | `/api/v1/patients/me/reservations/{id}/cancel` | `CancelReservationRequest` | `ReservationResponse` | 200 | `PATIENT` |
-| GET | `/api/v1/doctors/me/reservations` | — | `List<ReservationResponse>` | 200 | `DOCTOR` |
+| GET | `/api/v1/doctors/me/reservations` | — (`date`, `status`, `pageable`) | `Page<ReservationResponse>` | 200 | `DOCTOR` |
 | PATCH | `/api/v1/doctors/me/reservations/{id}/status` | `UpdateReservationStatusRequest` | `ReservationResponse` | 200 | `DOCTOR` |
-| GET | `/api/v1/clinic-admins/me/clinic/reservations` | — | `List<ReservationResponse>` | 200 | `CLINIC_ADMIN` |
+| GET | `/api/v1/clinic-admins/me/clinic/reservations` | — (`date`, `status`, `pageable`) | `Page<ReservationResponse>` | 200 | `CLINIC_ADMIN` |
 | PATCH | `/api/v1/clinic-admins/me/clinic/reservations/{id}/status` | `UpdateReservationStatusRequest` | `ReservationResponse` | 200 | `CLINIC_ADMIN` |
 
 ```
@@ -229,7 +229,7 @@ In-app user notification center and domain event alerts.
 
 | Method | Path | Query Parameters | Response body | Status | Role |
 |---|---|---|---|---|---|
-| GET | `/api/v1/notifications` | `unreadOnly` (boolean) | `List<NotificationResponse>` | 200 | Authenticated |
+| GET | `/api/v1/notifications` | `unreadOnly` (boolean), `pageable` | `Page<NotificationResponse>` | 200 | Authenticated |
 | GET | `/api/v1/notifications/unread-count` | — | `UnreadCountResponse` | 200 | Authenticated |
 | PATCH | `/api/v1/notifications/{id}/read` | — | `NotificationResponse` | 200 | Authenticated |
 | PATCH | `/api/v1/notifications/read-all` | — | `void` | 200 | Authenticated |
@@ -246,15 +246,15 @@ Verified patient consultation reviews and ratings for doctors and clinics.
 | Method | Path | Request body | Response body | Status | Role |
 |---|---|---|---|---|---|
 | POST | `/api/v1/patients/me/reviews` | `CreateReviewRequest` | `ReviewResponse` | 201 (`Location` header) | `PATIENT` |
-| GET | `/api/v1/patients/me/reviews` | — | `List<ReviewResponse>` | 200 | `PATIENT` |
+| GET | `/api/v1/patients/me/reviews` | — (`pageable`) | `Page<ReviewResponse>` | 200 | `PATIENT` |
 | DELETE | `/api/v1/patients/me/reviews/{id}` | — | `void` | 200 | `PATIENT` |
-| GET | `/api/v1/reviews/doctors/{doctorId}` | — | `ReviewSummaryResponse` | 200 | Public |
-| GET | `/api/v1/reviews/clinics/{clinicId}` | — | `ReviewSummaryResponse` | 200 | Public |
+| GET | `/api/v1/reviews/doctors/{doctorId}` | — (`pageable`) | `ReviewSummaryResponse` | 200 | Public |
+| GET | `/api/v1/reviews/clinics/{clinicId}` | — (`pageable`) | `ReviewSummaryResponse` | 200 | Public |
 
 ```
 CreateReviewRequest(reservationId: @NotNull UUID, rating: @NotNull @Min(1) @Max(5) Integer, comment: @Size(max=2000), isAnonymous: boolean)
 ReviewResponse(id, reservationId, patientId, patientName, doctorId, doctorName, clinicId, clinicName, rating, comment, isAnonymous, createdAt)
-ReviewSummaryResponse(averageRating: double, totalReviews: long, reviews: List<ReviewResponse>)
+ReviewSummaryResponse(averageRating: double, totalReviews: long, reviews: Page<ReviewResponse>)
 ```
 
 ## Telemedicine & Consultation Chat (`features/telemedicine/`)
@@ -266,7 +266,7 @@ Real-time telemedicine video consultation sessions and in-room chat messages. Re
 | GET | `/api/v1/telemedicine/sessions/reservation/{reservationId}` | — | `TelemedicineSessionResponse` | 200 | Authenticated Participant |
 | POST | `/api/v1/telemedicine/sessions/{id}/start` | — | `TelemedicineSessionResponse` | 200 | Authenticated Participant |
 | POST | `/api/v1/telemedicine/sessions/{id}/end` | — | `TelemedicineSessionResponse` | 200 | Authenticated Participant |
-| GET | `/api/v1/telemedicine/sessions/{id}/messages` | — | `List<TelemedicineMessageResponse>` | 200 | Authenticated Participant |
+| GET | `/api/v1/telemedicine/sessions/{id}/messages` | — (`pageable`) | `Page<TelemedicineMessageResponse>` | 200 | Authenticated Participant |
 | POST | `/api/v1/telemedicine/sessions/{id}/messages` | `SendMessageRequest` | `TelemedicineMessageResponse` | 201 (`Location` header) | Authenticated Participant |
 
 ```
@@ -282,9 +282,9 @@ Consultation reservation payments, transaction history, and admin refund managem
 | Method | Path | Request body | Response body | Status | Role |
 |---|---|---|---|---|---|
 | POST | `/api/v1/patients/me/payments/checkout` | `CheckoutRequest` | `PaymentResponse` | 201 (`Location` header) | `PATIENT` |
-| GET | `/api/v1/patients/me/payments` | — | `List<PaymentResponse>` | 200 | `PATIENT` |
+| GET | `/api/v1/patients/me/payments` | — (`pageable`) | `Page<PaymentResponse>` | 200 | `PATIENT` |
 | GET | `/api/v1/payments/reservation/{reservationId}` | — | `PaymentResponse` | 200 | Authenticated Participant |
-| GET | `/api/v1/admins/payments` | — | `List<PaymentResponse>` | 200 | `ADMIN` |
+| GET | `/api/v1/admins/payments` | — (`pageable`) | `Page<PaymentResponse>` | 200 | `ADMIN` |
 | POST | `/api/v1/admins/payments/{id}/refund` | `RefundRequest` | `PaymentResponse` | 200 | `ADMIN` |
 
 ```

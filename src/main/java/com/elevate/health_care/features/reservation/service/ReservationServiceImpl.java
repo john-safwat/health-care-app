@@ -135,58 +135,57 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<ReservationResponse> listPatientReservations(UUID patientId, ReservationStatus status) {
-        List<Reservation> list = (status != null)
-                ? reservationRepository.findByPatientIdAndStatusOrderByAppointmentDateDescStartTimeDesc(patientId, status)
-                : reservationRepository.findByPatientIdOrderByAppointmentDateDescStartTimeDesc(patientId);
+    public org.springframework.data.domain.Page<ReservationResponse> listPatientReservations(
+            UUID patientId, ReservationStatus status, org.springframework.data.domain.Pageable pageable) {
+        org.springframework.data.domain.Page<Reservation> page = (status != null)
+                ? reservationRepository.findByPatientIdAndStatusOrderByAppointmentDateDescStartTimeDesc(patientId, status, pageable)
+                : reservationRepository.findByPatientIdOrderByAppointmentDateDescStartTimeDesc(patientId, pageable);
 
-        return list.stream().map(this::buildResponse).toList();
+        return page.map(this::buildResponse);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<ReservationResponse> listDoctorReservations(UUID doctorId, LocalDate date, ReservationStatus status) {
-        List<Reservation> list;
+    public org.springframework.data.domain.Page<ReservationResponse> listDoctorReservations(
+            UUID doctorId, LocalDate date, ReservationStatus status, org.springframework.data.domain.Pageable pageable) {
+        org.springframework.data.domain.Page<Reservation> page;
         if (date != null && status != null) {
-            list = reservationRepository.findByDoctorIdAndAppointmentDateOrderByStartTimeAsc(doctorId, date).stream()
-                    .filter(r -> r.getStatus() == status)
-                    .toList();
+            page = reservationRepository.findByDoctorIdAndAppointmentDateAndStatusOrderByStartTimeAsc(doctorId, date, status, pageable);
         } else if (date != null) {
-            list = reservationRepository.findByDoctorIdAndAppointmentDateOrderByStartTimeAsc(doctorId, date);
+            page = reservationRepository.findByDoctorIdAndAppointmentDateOrderByStartTimeAsc(doctorId, date, pageable);
         } else if (status != null) {
-            list = reservationRepository.findByDoctorIdAndStatus(doctorId, status);
+            page = reservationRepository.findByDoctorIdAndStatusOrderByAppointmentDateDescStartTimeDesc(doctorId, status, pageable);
         } else {
-            list = reservationRepository.findAll().stream()
-                    .filter(r -> r.getDoctorId().equals(doctorId))
-                    .toList();
+            page = reservationRepository.findByDoctorIdOrderByAppointmentDateDescStartTimeDesc(doctorId, pageable);
         }
 
-        return list.stream().map(this::buildResponse).toList();
+        return page.map(this::buildResponse);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<ReservationResponse> listClinicReservations(UUID clinicAdminId, LocalDate date, ReservationStatus status) {
+    public org.springframework.data.domain.Page<ReservationResponse> listClinicReservations(
+            UUID clinicAdminId, LocalDate date, ReservationStatus status, org.springframework.data.domain.Pageable pageable) {
         ClinicAdminProfile admin = clinicAdminProfileRepository.findById(clinicAdminId)
                 .orElseThrow(EntityNotFoundException::new);
 
         if (admin.getClinicId() == null) {
-            return List.of();
+            return org.springframework.data.domain.Page.empty(pageable);
         }
 
         UUID clinicId = admin.getClinicId();
-        List<Reservation> list;
+        org.springframework.data.domain.Page<Reservation> page;
         if (date != null && status != null) {
-            list = reservationRepository.findByClinicIdAndAppointmentDateAndStatus(clinicId, date, status);
+            page = reservationRepository.findByClinicIdAndAppointmentDateAndStatusOrderByStartTimeAsc(clinicId, date, status, pageable);
         } else if (date != null) {
-            list = reservationRepository.findByClinicIdAndAppointmentDateOrderByStartTimeAsc(clinicId, date);
+            page = reservationRepository.findByClinicIdAndAppointmentDateOrderByStartTimeAsc(clinicId, date, pageable);
+        } else if (status != null) {
+            page = reservationRepository.findByClinicIdAndStatusOrderByAppointmentDateDescStartTimeDesc(clinicId, status, pageable);
         } else {
-            list = reservationRepository.findAll().stream()
-                    .filter(r -> clinicId.equals(r.getClinicId()))
-                    .toList();
+            page = reservationRepository.findByClinicIdOrderByAppointmentDateDescStartTimeDesc(clinicId, pageable);
         }
 
-        return list.stream().map(this::buildResponse).toList();
+        return page.map(this::buildResponse);
     }
 
     @Override

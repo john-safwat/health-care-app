@@ -80,7 +80,7 @@ class NotificationControllerTest {
         localeResolver.setSupportedLocales(SupportedLocales.ALL);
 
         mockMvc = MockMvcBuilders.standaloneSetup(new NotificationController(notificationService))
-                .setCustomArgumentResolvers(authPrincipalResolver)
+                .setCustomArgumentResolvers(authPrincipalResolver, new org.springframework.data.web.PageableHandlerMethodArgumentResolver())
                 .setValidator(validator)
                 .setLocaleResolver(localeResolver)
                 .setControllerAdvice(new HealthCareExceptionHandler(messageSource))
@@ -102,12 +102,13 @@ class NotificationControllerTest {
                 Instant.now()
         );
 
-        when(notificationService.listMyNotifications(eq(userId), eq(null))).thenReturn(List.of(response));
+        when(notificationService.listMyNotifications(eq(userId), eq(null), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(response), org.springframework.data.domain.PageRequest.of(0, 10), 1));
 
         mockMvc.perform(get("/v1/notifications"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
-                .andExpect(jsonPath("$.data[0].id").value(notifId.toString()));
+                .andExpect(jsonPath("$.data.content[0].id").value(notifId.toString()));
     }
 
     @Test

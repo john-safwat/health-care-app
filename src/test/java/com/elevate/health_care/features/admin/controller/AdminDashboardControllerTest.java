@@ -50,6 +50,7 @@ class AdminDashboardControllerTest {
         localeResolver.setSupportedLocales(SupportedLocales.ALL);
 
         mockMvc = MockMvcBuilders.standaloneSetup(new AdminDashboardController(adminDashboardService))
+                .setCustomArgumentResolvers(new org.springframework.data.web.PageableHandlerMethodArgumentResolver())
                 .setLocaleResolver(localeResolver)
                 .setControllerAdvice(new HealthCareExceptionHandler(messageSource))
                 .build();
@@ -96,12 +97,13 @@ class AdminDashboardControllerTest {
                 Instant.now()
         );
 
-        when(adminDashboardService.listClinics(null)).thenReturn(List.of(clinic));
+        when(adminDashboardService.listClinics(org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(clinic), org.springframework.data.domain.PageRequest.of(0, 10), 1));
 
         mockMvc.perform(get("/v1/admins/clinics"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
-                .andExpect(jsonPath("$.data[0].id").value(clinicId.toString()));
+                .andExpect(jsonPath("$.data.content[0].id").value(clinicId.toString()));
     }
 
     @Test
@@ -143,12 +145,13 @@ class AdminDashboardControllerTest {
                 Instant.now()
         );
 
-        when(adminDashboardService.listUsers(null, null)).thenReturn(List.of(user));
+        when(adminDashboardService.listUsers(org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(user), org.springframework.data.domain.PageRequest.of(0, 10), 1));
 
         mockMvc.perform(get("/v1/admins/users"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
-                .andExpect(jsonPath("$.data[0].id").value(userId.toString()));
+                .andExpect(jsonPath("$.data.content[0].id").value(userId.toString()));
     }
 
     @Test

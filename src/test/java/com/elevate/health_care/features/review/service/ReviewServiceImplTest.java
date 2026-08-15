@@ -168,16 +168,20 @@ class ReviewServiceImplTest {
         docUser.setId(doctorId);
         docUser.setName("Dr. Test");
 
+        org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(0, 10);
+        when(reviewRepository.findByDoctorIdOrderByCreatedAtDesc(doctorId, pageable))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(r1, r2)));
         when(reviewRepository.findByDoctorIdOrderByCreatedAtDesc(doctorId)).thenReturn(List.of(r1, r2));
+        when(reviewRepository.countByDoctorId(doctorId)).thenReturn(2L);
         when(authRepository.findById(doctorId)).thenReturn(Optional.of(docUser));
         when(authRepository.findById(r2.getPatientId())).thenReturn(Optional.of(patient2));
 
-        ReviewSummaryResponse summary = reviewService.getDoctorReviews(doctorId);
+        ReviewSummaryResponse summary = reviewService.getDoctorReviews(doctorId, pageable);
 
         assertEquals(4.5, summary.averageRating());
         assertEquals(2, summary.totalReviews());
-        assertEquals("Anonymous Patient", summary.reviews().get(0).patientName());
-        assertEquals("Jane Doe", summary.reviews().get(1).patientName());
+        assertEquals("Anonymous Patient", summary.reviews().getContent().get(0).patientName());
+        assertEquals("Jane Doe", summary.reviews().getContent().get(1).patientName());
     }
 
     @Test

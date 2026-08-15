@@ -42,9 +42,10 @@ public class AdminDashboardController {
     }
 
     @GetMapping("/clinics")
-    public ResponseEntity<BaseResponseBody<List<ClinicResponse>>> listClinics(
-            @RequestParam(required = false) ApprovalStatus status) {
-        List<ClinicResponse> response = adminDashboardService.listClinics(status);
+    public ResponseEntity<BaseResponseBody<org.springframework.data.domain.Page<ClinicResponse>>> listClinics(
+            @RequestParam(required = false) ApprovalStatus status,
+            org.springframework.data.domain.Pageable pageable) {
+        org.springframework.data.domain.Page<ClinicResponse> response = adminDashboardService.listClinics(status, pageable);
         return BaseResponseBody.toResponseEntity(BaseResponseBody.success(response, "OK", HttpStatus.OK));
     }
 
@@ -64,10 +65,11 @@ public class AdminDashboardController {
     }
 
     @GetMapping("/users")
-    public ResponseEntity<BaseResponseBody<List<UserSummaryResponse>>> listUsers(
+    public ResponseEntity<BaseResponseBody<org.springframework.data.domain.Page<UserSummaryResponse>>> listUsers(
             @RequestParam(required = false) String role,
-            @RequestParam(required = false) String search) {
-        List<UserSummaryResponse> response = adminDashboardService.listUsers(role, search);
+            @RequestParam(required = false) String search,
+            org.springframework.data.domain.Pageable pageable) {
+        org.springframework.data.domain.Page<UserSummaryResponse> response = adminDashboardService.listUsers(role, search, pageable);
         return BaseResponseBody.toResponseEntity(BaseResponseBody.success(response, "OK", HttpStatus.OK));
     }
 

@@ -33,8 +33,9 @@ public class AdminPaymentController {
     private final PaymentService paymentService;
 
     @GetMapping
-    public ResponseEntity<BaseResponseBody<List<PaymentResponse>>> listAllPayments() {
-        List<PaymentResponse> response = paymentService.listAllPayments();
+    public ResponseEntity<BaseResponseBody<org.springframework.data.domain.Page<PaymentResponse>>> listAllPayments(
+            org.springframework.data.domain.Pageable pageable) {
+        org.springframework.data.domain.Page<PaymentResponse> response = paymentService.listAllPayments(pageable);
         return BaseResponseBody.toResponseEntity(BaseResponseBody.success(response, "OK", HttpStatus.OK));
     }
 

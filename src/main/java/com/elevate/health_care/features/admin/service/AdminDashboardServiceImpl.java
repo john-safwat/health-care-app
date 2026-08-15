@@ -46,24 +46,17 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
         long totalPatients = patientProfileRepository.count();
         long totalDoctors = doctorProfileRepository.count();
         long totalClinics = clinicRepository.count();
-        long pendingClinics = clinicRepository.findByApprovalStatus(ApprovalStatus.PENDING).size();
+        long pendingClinics = clinicRepository.countByApprovalStatus(ApprovalStatus.PENDING);
 
-        List<Reservation> reservations = reservationRepository.findAll();
-        long totalReservations = reservations.size();
+        long totalReservations = reservationRepository.count();
         long totalReviews = reviewRepository.count();
 
         Map<ReservationStatus, Long> statusCounts = new EnumMap<>(ReservationStatus.class);
         for (ReservationStatus status : ReservationStatus.values()) {
-            statusCounts.put(status, 0L);
-        }
-        for (Reservation r : reservations) {
-            statusCounts.put(r.getStatus(), statusCounts.getOrDefault(r.getStatus(), 0L) + 1);
+            statusCounts.put(status, reservationRepository.countByStatus(status));
         }
 
-        BigDecimal totalRevenue = reservations.stream()
-                .filter(r -> r.getStatus() == ReservationStatus.COMPLETED)
-                .map(Reservation::getPrice)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal totalRevenue = reservationRepository.sumPriceByStatus(ReservationStatus.COMPLETED);
 
         return new DashboardStatsResponse(
                 totalPatients,
@@ -79,12 +72,13 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<ClinicResponse> listClinics(ApprovalStatus status) {
-        List<Clinic> clinics = (status != null)
-                ? clinicRepository.findByApprovalStatus(status)
-                : clinicRepository.findAll();
+    public org.springframework.data.domain.Page<ClinicResponse> listClinics(
+            ApprovalStatus status, org.springframework.data.domain.Pageable pageable) {
+        org.springframework.data.domain.Page<Clinic> clinics = (status != null)
+                ? clinicRepository.findByApprovalStatus(status, pageable)
+                : clinicRepository.findAll(pageable);
 
-        return clinics.stream().map(clinicMapper::toResponse).toList();
+        return clinics.map(clinicMapper::toResponse);
     }
 
     @Override
@@ -111,40 +105,45 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<UserSummaryResponse> listUsers(String role, String search) {
-        List<AppUser> users = authRepository.findAll();
+    public org.springframework.data.domain.Page<UserSummaryResponse> listUsers(
+            String role, String search, org.springframework.data.domain.Pageable pageable) {
+        org.springframework.data.jpa.domain.Specification<AppUser> spec = (root, query, cb) -> {
+            java.util.List<jakarta.persistence.criteria.Predicate> predicates = new java.util.ArrayList<>();
+            if (search != null && !search.isBlank()) {
+                String pattern = "%" + search.trim().toLowerCase() + "%";
+                predicates.add(cb.or(
+                        cb.like(cb.lower(root.get("name")), pattern),
+                        cb.like(cb.lower(root.get("email")), pattern),
+                        cb.like(cb.lower(root.get("phone")), pattern)
+                ));
+            }
+            if (role != null && !role.isBlank()) {
+                String cleanRole = role.trim().toUpperCase();
+                if (cleanRole.startsWith("ROLE_")) {
+                    cleanRole = cleanRole.substring(5);
+                }
+                try {
+                    com.elevate.health_care.features.auth.enitity.UserRoles userRole =
+                            com.elevate.health_care.features.auth.enitity.UserRoles.valueOf(cleanRole);
+                    predicates.add(cb.isMember(userRole, root.get("roles")));
+                } catch (IllegalArgumentException ignored) {
+                }
+            }
+            return cb.and(predicates.toArray(new jakarta.persistence.criteria.Predicate[0]));
+        };
 
-        return users.stream()
-                .filter(u -> {
-                    if (role != null && !role.isBlank()) {
-                        boolean hasRole = u.getRoles() != null && u.getRoles().stream().anyMatch(r ->
-                                r.name().equalsIgnoreCase(role) ||
-                                r.name().equalsIgnoreCase("ROLE_" + role) ||
-                                r.getValue().equalsIgnoreCase(role));
-                        if (!hasRole) {
-                            return false;
-                        }
-                    }
-                    if (search != null && !search.isBlank()) {
-                        String q = search.toLowerCase();
-                        boolean nameMatch = u.getName() != null && u.getName().toLowerCase().contains(q);
-                        boolean emailMatch = u.getEmail() != null && u.getEmail().toLowerCase().contains(q);
-                        boolean phoneMatch = u.getPhone() != null && u.getPhone().toLowerCase().contains(q);
-                        return nameMatch || emailMatch || phoneMatch;
-                    }
-                    return true;
-                })
-                .map(u -> new UserSummaryResponse(
-                        u.getId(),
-                        u.getName(),
-                        u.getEmail(),
-                        u.getPhone(),
-                        (u.getRoles() != null && !u.getRoles().isEmpty())
-                                ? u.getRoles().iterator().next().name()
-                                : null,
-                        u.getCreatedAt()
-                ))
-                .collect(Collectors.toList());
+        org.springframework.data.domain.Page<AppUser> usersPage = authRepository.findAll(spec, pageable);
+
+        return usersPage.map(u -> new UserSummaryResponse(
+                u.getId(),
+                u.getName(),
+                u.getEmail(),
+                u.getPhone(),
+                (u.getRoles() != null && !u.getRoles().isEmpty())
+                        ? u.getRoles().iterator().next().name()
+                        : null,
+                u.getCreatedAt()
+        ));
     }
 
     @Override

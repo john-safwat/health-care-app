@@ -8,6 +8,8 @@ import com.elevate.health_care.features.reservation.entity.ReservationStatus;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 public interface ReservationService {
 
@@ -15,11 +17,11 @@ public interface ReservationService {
 
     ReservationResponse getReservationById(UUID currentUserId, UUID reservationId);
 
-    List<ReservationResponse> listPatientReservations(UUID patientId, ReservationStatus status);
+    Page<ReservationResponse> listPatientReservations(UUID patientId, ReservationStatus status, Pageable pageable);
 
-    List<ReservationResponse> listDoctorReservations(UUID doctorId, LocalDate date, ReservationStatus status);
+    Page<ReservationResponse> listDoctorReservations(UUID doctorId, LocalDate date, ReservationStatus status, Pageable pageable);
 
-    List<ReservationResponse> listClinicReservations(UUID clinicAdminId, LocalDate date, ReservationStatus status);
+    Page<ReservationResponse> listClinicReservations(UUID clinicAdminId, LocalDate date, ReservationStatus status, Pageable pageable);
 
     ReservationResponse cancelReservation(UUID currentUserId, UUID reservationId, CancelReservationRequest request);
 

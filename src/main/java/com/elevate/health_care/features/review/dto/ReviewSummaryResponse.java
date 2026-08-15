@@ -1,9 +1,9 @@
 package com.elevate.health_care.features.review.dto;
 
-import java.util.List;
+import org.springframework.data.domain.Page;
 
 public record ReviewSummaryResponse(
         double averageRating,
         long totalReviews,
-        List<ReviewResponse> reviews
+        Page<ReviewResponse> reviews
 ) {}

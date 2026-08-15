@@ -45,9 +45,10 @@ public class PatientReviewController {
     }
 
     @GetMapping
-    public ResponseEntity<BaseResponseBody<List<ReviewResponse>>> listMyReviews(
-            @AuthenticationPrincipal AppUser user) {
-        List<ReviewResponse> response = reviewService.listMyReviews(user.getId());
+    public ResponseEntity<BaseResponseBody<org.springframework.data.domain.Page<ReviewResponse>>> listMyReviews(
+            @AuthenticationPrincipal AppUser user,
+            org.springframework.data.domain.Pageable pageable) {
+        org.springframework.data.domain.Page<ReviewResponse> response = reviewService.listMyReviews(user.getId(), pageable);
         return BaseResponseBody.toResponseEntity(BaseResponseBody.success(response, "OK", HttpStatus.OK));
     }
 

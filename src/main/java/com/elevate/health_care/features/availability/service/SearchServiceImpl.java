@@ -32,90 +32,24 @@ public class SearchServiceImpl implements SearchService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<DoctorSearchResult> searchDoctors(DoctorSearchCriteria criteria) {
-        List<DoctorProfile> allDoctors = doctorProfileRepository.findAll();
-        List<DoctorSearchResult> results = new ArrayList<>();
+    public org.springframework.data.domain.Page<DoctorSearchResult> searchDoctors(
+            DoctorSearchCriteria criteria, org.springframework.data.domain.Pageable pageable) {
+        org.springframework.data.jpa.domain.Specification<DoctorProfile> spec =
+                com.elevate.health_care.features.availability.specification.DoctorSearchSpecification.withCriteria(criteria);
 
-        for (DoctorProfile doctor : allDoctors) {
+        org.springframework.data.domain.Page<DoctorProfile> doctorsPage = doctorProfileRepository.findAll(spec, pageable);
+
+        return doctorsPage.map(doctor -> {
             String name = (doctor.getUser() != null) ? doctor.getUser().getName() : "";
             String email = (doctor.getUser() != null) ? doctor.getUser().getEmail() : "";
             String phone = (doctor.getUser() != null) ? doctor.getUser().getPhone() : "";
             List<String> specs = doctor.getSpecialties() != null ? doctor.getSpecialties() : List.of();
 
-            // Filter: name / bio keyword query
-            if (criteria != null && criteria.query() != null && !criteria.query().isBlank()) {
-                String q = criteria.query().toLowerCase();
-                boolean nameMatch = name != null && name.toLowerCase().contains(q);
-                boolean bioMatch = doctor.getBio() != null && doctor.getBio().toLowerCase().contains(q);
-                if (!nameMatch && !bioMatch) {
-                    continue;
-                }
-            }
-
-            // Filter: specialty
-            if (criteria != null && criteria.specialty() != null && !criteria.specialty().isBlank()) {
-                String reqSpec = criteria.specialty().trim();
-                boolean specMatch = specs.stream().anyMatch(s -> s.equalsIgnoreCase(reqSpec));
-                if (!specMatch) {
-                    continue;
-                }
-            }
-
-            // Filter: price range
-            if (criteria != null && criteria.minPrice() != null) {
-                if (doctor.getPricePerVisit() == null || doctor.getPricePerVisit().compareTo(criteria.minPrice()) < 0) {
-                    continue;
-                }
-            }
-            if (criteria != null && criteria.maxPrice() != null) {
-                if (doctor.getPricePerVisit() == null || doctor.getPricePerVisit().compareTo(criteria.maxPrice()) > 0) {
-                    continue;
-                }
-            }
-
-            // Find affiliated clinics
             List<DoctorClinicAffiliation> affiliations = affiliationRepository
                     .findByDoctorIdAndStatus(doctor.getId(), AffiliationStatus.ACTIVE);
             List<UUID> clinicIds = affiliations.stream().map(DoctorClinicAffiliation::getClinicId).toList();
 
-            // Filter: clinicId
-            if (criteria != null && criteria.clinicId() != null) {
-                if (!clinicIds.contains(criteria.clinicId())) {
-                    continue;
-                }
-            }
-
-            // Filter: city
-            if (criteria != null && criteria.city() != null && !criteria.city().isBlank()) {
-                String targetCity = criteria.city().trim().toLowerCase();
-                boolean inCity = false;
-                for (UUID cId : clinicIds) {
-                    Clinic c = clinicRepository.findById(cId).orElse(null);
-                    if (c != null && c.getAddress() != null && c.getAddress().getCity() != null) {
-                        if (c.getAddress().getCity().toLowerCase().contains(targetCity)) {
-                            inCity = true;
-                            break;
-                        }
-                    }
-                }
-                if (!inCity) {
-                    continue;
-                }
-            }
-
-            // Filter: availability on date
-            if (criteria != null && criteria.availableDate() != null) {
-                List<AvailableSlotDto> slots = availabilityService.getAvailableSlots(
-                        doctor.getId(),
-                        criteria.clinicId(),
-                        criteria.availableDate()
-                );
-                if (slots.isEmpty()) {
-                    continue;
-                }
-            }
-
-            results.add(new DoctorSearchResult(
+            return new DoctorSearchResult(
                     doctor.getId(),
                     name,
                     email,
@@ -124,46 +58,20 @@ public class SearchServiceImpl implements SearchService {
                     specs,
                     doctor.getPricePerVisit(),
                     clinicIds
-            ));
-        }
-
-        return results;
+            );
+        });
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<ClinicSearchResult> searchClinics(ClinicSearchCriteria criteria) {
-        List<Clinic> clinics = clinicRepository.findByApprovalStatus(ApprovalStatus.APPROVED);
-        List<ClinicSearchResult> results = new ArrayList<>();
+    public org.springframework.data.domain.Page<ClinicSearchResult> searchClinics(
+            ClinicSearchCriteria criteria, org.springframework.data.domain.Pageable pageable) {
+        org.springframework.data.jpa.domain.Specification<Clinic> spec =
+                com.elevate.health_care.features.availability.specification.ClinicSearchSpecification.withCriteria(criteria);
 
-        for (Clinic clinic : clinics) {
-            // Filter: query (name)
-            if (criteria != null && criteria.query() != null && !criteria.query().isBlank()) {
-                String q = criteria.query().toLowerCase();
-                if (clinic.getName() == null || !clinic.getName().toLowerCase().contains(q)) {
-                    continue;
-                }
-            }
+        org.springframework.data.domain.Page<Clinic> clinicsPage = clinicRepository.findAll(spec, pageable);
 
-            // Filter: specialty
-            if (criteria != null && criteria.specialty() != null && !criteria.specialty().isBlank()) {
-                String reqSpec = criteria.specialty().trim();
-                List<String> specs = clinic.getSpecialties() != null ? clinic.getSpecialties() : List.of();
-                boolean specMatch = specs.stream().anyMatch(s -> s.equalsIgnoreCase(reqSpec));
-                if (!specMatch) {
-                    continue;
-                }
-            }
-
-            // Filter: city
-            if (criteria != null && criteria.city() != null && !criteria.city().isBlank()) {
-                String reqCity = criteria.city().trim().toLowerCase();
-                if (clinic.getAddress() == null || clinic.getAddress().getCity() == null
-                        || !clinic.getAddress().getCity().toLowerCase().contains(reqCity)) {
-                    continue;
-                }
-            }
-
+        return clinicsPage.map(clinic -> {
             AddressDto addressDto = null;
             if (clinic.getAddress() != null) {
                 addressDto = new AddressDto(
@@ -177,7 +85,7 @@ public class SearchServiceImpl implements SearchService {
                 );
             }
 
-            results.add(new ClinicSearchResult(
+            return new ClinicSearchResult(
                     clinic.getId(),
                     clinic.getName(),
                     addressDto,
@@ -185,9 +93,7 @@ public class SearchServiceImpl implements SearchService {
                     clinic.getSpecialties() != null ? clinic.getSpecialties() : List.of(),
                     clinic.getFacilities() != null ? clinic.getFacilities() : List.of(),
                     clinic.getRatingAvg()
-            ));
-        }
-
-        return results;
+            );
+        });
     }
 }

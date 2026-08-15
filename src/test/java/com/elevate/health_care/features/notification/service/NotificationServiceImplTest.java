@@ -79,13 +79,15 @@ class NotificationServiceImplTest {
         n.setMessage("Msg");
         n.setRead(false);
 
-        when(notificationRepository.findByRecipientIdOrderByCreatedAtDesc(recipientId))
-                .thenReturn(List.of(n));
+        org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(0, 10);
+        when(notificationRepository.findByRecipientIdOrderByCreatedAtDesc(recipientId, pageable))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(n)));
 
-        List<NotificationResponse> list = notificationService.listMyNotifications(recipientId, false);
+        org.springframework.data.domain.Page<NotificationResponse> list =
+                notificationService.listMyNotifications(recipientId, false, pageable);
 
-        assertEquals(1, list.size());
-        assertEquals(n.getId(), list.get(0).id());
+        assertEquals(1, list.getContent().size());
+        assertEquals(n.getId(), list.getContent().get(0).id());
     }
 
     @Test

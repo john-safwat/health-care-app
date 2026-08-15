@@ -42,6 +42,7 @@ class PublicReviewControllerTest {
         localeResolver.setSupportedLocales(SupportedLocales.ALL);
 
         mockMvc = MockMvcBuilders.standaloneSetup(new PublicReviewController(reviewService))
+                .setCustomArgumentResolvers(new org.springframework.data.web.PageableHandlerMethodArgumentResolver())
                 .setLocaleResolver(localeResolver)
                 .setControllerAdvice(new HealthCareExceptionHandler(messageSource))
                 .build();
@@ -65,24 +66,26 @@ class PublicReviewControllerTest {
                 Instant.now()
         );
 
-        ReviewSummaryResponse summary = new ReviewSummaryResponse(5.0, 1L, List.of(review));
+        ReviewSummaryResponse summary = new ReviewSummaryResponse(5.0, 1L,
+                new org.springframework.data.domain.PageImpl<>(List.of(review), org.springframework.data.domain.PageRequest.of(0, 10), 1));
 
-        when(reviewService.getDoctorReviews(doctorId)).thenReturn(summary);
+        when(reviewService.getDoctorReviews(org.mockito.ArgumentMatchers.eq(doctorId), org.mockito.ArgumentMatchers.any())).thenReturn(summary);
 
         mockMvc.perform(get("/v1/reviews/doctors/{doctorId}", doctorId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.averageRating").value(5.0))
                 .andExpect(jsonPath("$.data.totalReviews").value(1))
-                .andExpect(jsonPath("$.data.reviews[0].patientName").value("Anonymous Patient"));
+                .andExpect(jsonPath("$.data.reviews.content[0].patientName").value("Anonymous Patient"));
     }
 
     @Test
     void getClinicReviews_returns200Ok() throws Exception {
         UUID clinicId = UUID.randomUUID();
-        ReviewSummaryResponse summary = new ReviewSummaryResponse(0.0, 0L, List.of());
+        ReviewSummaryResponse summary = new ReviewSummaryResponse(0.0, 0L,
+                new org.springframework.data.domain.PageImpl<>(List.of(), org.springframework.data.domain.PageRequest.of(0, 10), 0));
 
-        when(reviewService.getClinicReviews(clinicId)).thenReturn(summary);
+        when(reviewService.getClinicReviews(org.mockito.ArgumentMatchers.eq(clinicId), org.mockito.ArgumentMatchers.any())).thenReturn(summary);
 
         mockMvc.perform(get("/v1/reviews/clinics/{clinicId}", clinicId))
                 .andExpect(status().isOk())

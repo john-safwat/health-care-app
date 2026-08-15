@@ -3,8 +3,9 @@ package com.elevate.health_care.features.telemedicine.service;
 import com.elevate.health_care.features.telemedicine.dto.SendMessageRequest;
 import com.elevate.health_care.features.telemedicine.dto.TelemedicineMessageResponse;
 import com.elevate.health_care.features.telemedicine.dto.TelemedicineSessionResponse;
-import java.util.List;
 import java.util.UUID;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 public interface TelemedicineService {
 
@@ -16,5 +17,5 @@ public interface TelemedicineService {
 
     TelemedicineMessageResponse sendMessage(UUID currentUserId, UUID sessionId, SendMessageRequest request);
 
-    List<TelemedicineMessageResponse> listMessages(UUID currentUserId, UUID sessionId);
+    Page<TelemedicineMessageResponse> listMessages(UUID currentUserId, UUID sessionId, Pageable pageable);
 }

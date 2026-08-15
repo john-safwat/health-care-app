@@ -25,15 +25,17 @@ public class PublicReviewController {
 
     @GetMapping("/doctors/{doctorId}")
     public ResponseEntity<BaseResponseBody<ReviewSummaryResponse>> getDoctorReviews(
-            @PathVariable UUID doctorId) {
-        ReviewSummaryResponse response = reviewService.getDoctorReviews(doctorId);
+            @PathVariable UUID doctorId,
+            org.springframework.data.domain.Pageable pageable) {
+        ReviewSummaryResponse response = reviewService.getDoctorReviews(doctorId, pageable);
         return BaseResponseBody.toResponseEntity(BaseResponseBody.success(response, "OK", HttpStatus.OK));
     }
 
     @GetMapping("/clinics/{clinicId}")
     public ResponseEntity<BaseResponseBody<ReviewSummaryResponse>> getClinicReviews(
-            @PathVariable UUID clinicId) {
-        ReviewSummaryResponse response = reviewService.getClinicReviews(clinicId);
+            @PathVariable UUID clinicId,
+            org.springframework.data.domain.Pageable pageable) {
+        ReviewSummaryResponse response = reviewService.getClinicReviews(clinicId, pageable);
         return BaseResponseBody.toResponseEntity(BaseResponseBody.success(response, "OK", HttpStatus.OK));
     }
 }

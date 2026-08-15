@@ -206,12 +206,15 @@ class TelemedicineServiceImplTest {
         msg.setSenderId(callerId);
         msg.setContent("Test msg");
 
+        org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(0, 10);
         when(sessionRepository.findById(sessionId)).thenReturn(Optional.of(session));
-        when(messageRepository.findBySessionIdOrderBySentAtAsc(sessionId)).thenReturn(List.of(msg));
+        when(messageRepository.findBySessionIdOrderBySentAtAsc(sessionId, pageable))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(msg)));
 
-        List<TelemedicineMessageResponse> list = telemedicineService.listMessages(callerId, sessionId);
+        org.springframework.data.domain.Page<TelemedicineMessageResponse> list =
+                telemedicineService.listMessages(callerId, sessionId, pageable);
 
-        assertEquals(1, list.size());
-        assertEquals("Test msg", list.get(0).content());
+        assertEquals(1, list.getContent().size());
+        assertEquals("Test msg", list.getContent().get(0).content());
     }
 }

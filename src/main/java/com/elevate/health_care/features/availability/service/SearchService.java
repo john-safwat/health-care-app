@@ -4,11 +4,12 @@ import com.elevate.health_care.features.availability.dto.ClinicSearchCriteria;
 import com.elevate.health_care.features.availability.dto.ClinicSearchResult;
 import com.elevate.health_care.features.availability.dto.DoctorSearchCriteria;
 import com.elevate.health_care.features.availability.dto.DoctorSearchResult;
-import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 public interface SearchService {
 
-    List<DoctorSearchResult> searchDoctors(DoctorSearchCriteria criteria);
+    Page<DoctorSearchResult> searchDoctors(DoctorSearchCriteria criteria, Pageable pageable);
 
-    List<ClinicSearchResult> searchClinics(ClinicSearchCriteria criteria);
+    Page<ClinicSearchResult> searchClinics(ClinicSearchCriteria criteria, Pageable pageable);
 }

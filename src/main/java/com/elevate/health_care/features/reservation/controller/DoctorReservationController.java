@@ -37,11 +37,13 @@ public class DoctorReservationController {
     private final ReservationService reservationService;
 
     @GetMapping
-    public ResponseEntity<BaseResponseBody<List<ReservationResponse>>> listDoctorReservations(
+    public ResponseEntity<BaseResponseBody<org.springframework.data.domain.Page<ReservationResponse>>> listDoctorReservations(
             @AuthenticationPrincipal AppUser user,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
-            @RequestParam(required = false) ReservationStatus status) {
-        List<ReservationResponse> response = reservationService.listDoctorReservations(user.getId(), date, status);
+            @RequestParam(required = false) ReservationStatus status,
+            org.springframework.data.domain.Pageable pageable) {
+        org.springframework.data.domain.Page<ReservationResponse> response =
+                reservationService.listDoctorReservations(user.getId(), date, status, pageable);
         return BaseResponseBody.toResponseEntity(BaseResponseBody.success(response, "OK", HttpStatus.OK));
     }
 

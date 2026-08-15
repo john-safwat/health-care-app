@@ -31,28 +31,30 @@ public class SearchController {
     private final SearchService searchService;
 
     @GetMapping("/doctors")
-    public ResponseEntity<BaseResponseBody<List<DoctorSearchResult>>> searchDoctors(
+    public ResponseEntity<BaseResponseBody<org.springframework.data.domain.Page<DoctorSearchResult>>> searchDoctors(
             @RequestParam(required = false) String query,
             @RequestParam(required = false) String specialty,
             @RequestParam(required = false) UUID clinicId,
             @RequestParam(required = false) String city,
             @RequestParam(required = false) BigDecimal minPrice,
             @RequestParam(required = false) BigDecimal maxPrice,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate availableDate) {
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate availableDate,
+            org.springframework.data.domain.Pageable pageable) {
         DoctorSearchCriteria criteria = new DoctorSearchCriteria(
                 query, specialty, clinicId, city, minPrice, maxPrice, availableDate
         );
-        List<DoctorSearchResult> results = searchService.searchDoctors(criteria);
+        org.springframework.data.domain.Page<DoctorSearchResult> results = searchService.searchDoctors(criteria, pageable);
         return BaseResponseBody.toResponseEntity(BaseResponseBody.success(results, "OK", HttpStatus.OK));
     }
 
     @GetMapping("/clinics")
-    public ResponseEntity<BaseResponseBody<List<ClinicSearchResult>>> searchClinics(
+    public ResponseEntity<BaseResponseBody<org.springframework.data.domain.Page<ClinicSearchResult>>> searchClinics(
             @RequestParam(required = false) String query,
             @RequestParam(required = false) String specialty,
-            @RequestParam(required = false) String city) {
+            @RequestParam(required = false) String city,
+            org.springframework.data.domain.Pageable pageable) {
         ClinicSearchCriteria criteria = new ClinicSearchCriteria(query, specialty, city);
-        List<ClinicSearchResult> results = searchService.searchClinics(criteria);
+        org.springframework.data.domain.Page<ClinicSearchResult> results = searchService.searchClinics(criteria, pageable);
         return BaseResponseBody.toResponseEntity(BaseResponseBody.success(results, "OK", HttpStatus.OK));
     }
 }

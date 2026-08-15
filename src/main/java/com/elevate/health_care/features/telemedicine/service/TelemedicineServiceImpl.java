@@ -111,10 +111,12 @@ public class TelemedicineServiceImpl implements TelemedicineService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<TelemedicineMessageResponse> listMessages(UUID currentUserId, UUID sessionId) {
+    public org.springframework.data.domain.Page<TelemedicineMessageResponse> listMessages(
+            UUID currentUserId, UUID sessionId, org.springframework.data.domain.Pageable pageable) {
         getAuthorizedSession(currentUserId, sessionId);
-        List<TelemedicineMessage> messages = messageRepository.findBySessionIdOrderBySentAtAsc(sessionId);
-        return messages.stream().map(this::buildMessageResponse).toList();
+        org.springframework.data.domain.Page<TelemedicineMessage> messages =
+                messageRepository.findBySessionIdOrderBySentAtAsc(sessionId, pageable);
+        return messages.map(this::buildMessageResponse);
     }
 
     private TelemedicineSession getAuthorizedSession(UUID currentUserId, UUID sessionId) {

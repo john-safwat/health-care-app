@@ -82,7 +82,7 @@ class TelemedicineControllerTest {
         localeResolver.setSupportedLocales(SupportedLocales.ALL);
 
         mockMvc = MockMvcBuilders.standaloneSetup(new TelemedicineController(telemedicineService))
-                .setCustomArgumentResolvers(authPrincipalResolver)
+                .setCustomArgumentResolvers(authPrincipalResolver, new org.springframework.data.web.PageableHandlerMethodArgumentResolver())
                 .setValidator(validator)
                 .setLocaleResolver(localeResolver)
                 .setControllerAdvice(new HealthCareExceptionHandler(messageSource))
@@ -184,11 +184,12 @@ class TelemedicineControllerTest {
                 true
         );
 
-        when(telemedicineService.listMessages(userId, sessionId)).thenReturn(List.of(response));
+        when(telemedicineService.listMessages(org.mockito.ArgumentMatchers.eq(userId), org.mockito.ArgumentMatchers.eq(sessionId), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(response), org.springframework.data.domain.PageRequest.of(0, 10), 1));
 
         mockMvc.perform(get("/v1/telemedicine/sessions/{id}/messages", sessionId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
-                .andExpect(jsonPath("$.data[0].content").value("Hello"));
+                .andExpect(jsonPath("$.data.content[0].content").value("Hello"));
     }
 }

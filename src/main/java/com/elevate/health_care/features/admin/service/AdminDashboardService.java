@@ -5,20 +5,21 @@ import com.elevate.health_care.features.admin.dto.DashboardStatsResponse;
 import com.elevate.health_care.features.admin.dto.UserSummaryResponse;
 import com.elevate.health_care.features.clinic.dto.ClinicResponse;
 import com.elevate.health_care.features.clinic.entity.ApprovalStatus;
-import java.util.List;
 import java.util.UUID;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 public interface AdminDashboardService {
 
     DashboardStatsResponse getDashboardStats();
 
-    List<ClinicResponse> listClinics(ApprovalStatus status);
+    Page<ClinicResponse> listClinics(ApprovalStatus status, Pageable pageable);
 
     ClinicResponse approveClinic(UUID clinicId);
 
     ClinicResponse rejectClinic(UUID clinicId, ClinicApprovalRequest request);
 
-    List<UserSummaryResponse> listUsers(String role, String search);
+    Page<UserSummaryResponse> listUsers(String role, String search, Pageable pageable);
 
     void moderateReview(UUID reviewId);
 }

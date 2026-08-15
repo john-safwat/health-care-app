@@ -61,27 +61,33 @@ public class ReviewServiceImpl implements ReviewService {
 
     @Override
     @Transactional(readOnly = true)
-    public ReviewSummaryResponse getDoctorReviews(UUID doctorId) {
-        List<Review> reviews = reviewRepository.findByDoctorIdOrderByCreatedAtDesc(doctorId);
-        double avg = calculateAverage(reviews);
-        List<ReviewResponse> responseList = reviews.stream().map(this::buildResponse).toList();
-        return new ReviewSummaryResponse(avg, reviews.size(), responseList);
+    public ReviewSummaryResponse getDoctorReviews(UUID doctorId, org.springframework.data.domain.Pageable pageable) {
+        org.springframework.data.domain.Page<Review> reviewsPage =
+                reviewRepository.findByDoctorIdOrderByCreatedAtDesc(doctorId, pageable);
+        List<Review> allReviews = reviewRepository.findByDoctorIdOrderByCreatedAtDesc(doctorId);
+        double avg = calculateAverage(allReviews);
+        org.springframework.data.domain.Page<ReviewResponse> responsePage = reviewsPage.map(this::buildResponse);
+        return new ReviewSummaryResponse(avg, reviewRepository.countByDoctorId(doctorId), responsePage);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public ReviewSummaryResponse getClinicReviews(UUID clinicId) {
-        List<Review> reviews = reviewRepository.findByClinicIdOrderByCreatedAtDesc(clinicId);
-        double avg = calculateAverage(reviews);
-        List<ReviewResponse> responseList = reviews.stream().map(this::buildResponse).toList();
-        return new ReviewSummaryResponse(avg, reviews.size(), responseList);
+    public ReviewSummaryResponse getClinicReviews(UUID clinicId, org.springframework.data.domain.Pageable pageable) {
+        org.springframework.data.domain.Page<Review> reviewsPage =
+                reviewRepository.findByClinicIdOrderByCreatedAtDesc(clinicId, pageable);
+        List<Review> allReviews = reviewRepository.findByClinicIdOrderByCreatedAtDesc(clinicId);
+        double avg = calculateAverage(allReviews);
+        org.springframework.data.domain.Page<ReviewResponse> responsePage = reviewsPage.map(this::buildResponse);
+        return new ReviewSummaryResponse(avg, reviewRepository.countByClinicId(clinicId), responsePage);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<ReviewResponse> listMyReviews(UUID patientId) {
-        List<Review> reviews = reviewRepository.findByPatientIdOrderByCreatedAtDesc(patientId);
-        return reviews.stream().map(this::buildResponse).toList();
+    public org.springframework.data.domain.Page<ReviewResponse> listMyReviews(
+            UUID patientId, org.springframework.data.domain.Pageable pageable) {
+        org.springframework.data.domain.Page<Review> reviews =
+                reviewRepository.findByPatientIdOrderByCreatedAtDesc(patientId, pageable);
+        return reviews.map(this::buildResponse);
     }
 
     @Override

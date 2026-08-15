@@ -82,7 +82,7 @@ class PatientReviewControllerTest {
         localeResolver.setSupportedLocales(SupportedLocales.ALL);
 
         mockMvc = MockMvcBuilders.standaloneSetup(new PatientReviewController(reviewService))
-                .setCustomArgumentResolvers(authPrincipalResolver)
+                .setCustomArgumentResolvers(authPrincipalResolver, new org.springframework.data.web.PageableHandlerMethodArgumentResolver())
                 .setValidator(validator)
                 .setLocaleResolver(localeResolver)
                 .setControllerAdvice(new HealthCareExceptionHandler(messageSource))
@@ -146,12 +146,13 @@ class PatientReviewControllerTest {
                 Instant.now()
         );
 
-        when(reviewService.listMyReviews(patientId)).thenReturn(List.of(response));
+        when(reviewService.listMyReviews(org.mockito.ArgumentMatchers.eq(patientId), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(response), org.springframework.data.domain.PageRequest.of(0, 10), 1));
 
         mockMvc.perform(get("/v1/patients/me/reviews"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
-                .andExpect(jsonPath("$.data[0].id").value(reviewId.toString()));
+                .andExpect(jsonPath("$.data.content[0].id").value(reviewId.toString()));
     }
 
     @Test

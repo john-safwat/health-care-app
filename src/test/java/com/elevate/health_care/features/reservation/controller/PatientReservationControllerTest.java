@@ -85,7 +85,7 @@ class PatientReservationControllerTest {
         localeResolver.setSupportedLocales(SupportedLocales.ALL);
 
         mockMvc = MockMvcBuilders.standaloneSetup(new PatientReservationController(reservationService))
-                .setCustomArgumentResolvers(authPrincipalResolver)
+                .setCustomArgumentResolvers(authPrincipalResolver, new org.springframework.data.web.PageableHandlerMethodArgumentResolver())
                 .setValidator(validator)
                 .setLocaleResolver(localeResolver)
                 .setControllerAdvice(new HealthCareExceptionHandler(messageSource))
@@ -172,11 +172,12 @@ class PatientReservationControllerTest {
                 Instant.now()
         );
 
-        when(reservationService.listPatientReservations(patientId, null)).thenReturn(List.of(response));
+        when(reservationService.listPatientReservations(org.mockito.ArgumentMatchers.eq(patientId), org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(response), org.springframework.data.domain.PageRequest.of(0, 10), 1));
 
         mockMvc.perform(get("/v1/patients/me/reservations"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
-                .andExpect(jsonPath("$.data[0].id").value(reservationId.toString()));
+                .andExpect(jsonPath("$.data.content[0].id").value(reservationId.toString()));
     }
 }

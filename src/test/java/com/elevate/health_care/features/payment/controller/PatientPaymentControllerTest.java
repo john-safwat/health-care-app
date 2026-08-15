@@ -83,7 +83,7 @@ class PatientPaymentControllerTest {
         localeResolver.setSupportedLocales(SupportedLocales.ALL);
 
         mockMvc = MockMvcBuilders.standaloneSetup(new PatientPaymentController(paymentService))
-                .setCustomArgumentResolvers(authPrincipalResolver)
+                .setCustomArgumentResolvers(authPrincipalResolver, new org.springframework.data.web.PageableHandlerMethodArgumentResolver())
                 .setValidator(validator)
                 .setLocaleResolver(localeResolver)
                 .setControllerAdvice(new HealthCareExceptionHandler(messageSource))
@@ -141,11 +141,12 @@ class PatientPaymentControllerTest {
                 Instant.now()
         );
 
-        when(paymentService.getMyPayments(patientId)).thenReturn(List.of(response));
+        when(paymentService.getMyPayments(org.mockito.ArgumentMatchers.eq(patientId), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(response), org.springframework.data.domain.PageRequest.of(0, 10), 1));
 
         mockMvc.perform(get("/v1/patients/me/payments"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
-                .andExpect(jsonPath("$.data[0].amount").value(300));
+                .andExpect(jsonPath("$.data.content[0].amount").value(300));
     }
 }

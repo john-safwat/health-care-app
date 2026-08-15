@@ -73,17 +73,15 @@ class AdminDashboardServiceImplTest {
         when(patientProfileRepository.count()).thenReturn(10L);
         when(doctorProfileRepository.count()).thenReturn(5L);
         when(clinicRepository.count()).thenReturn(3L);
-        when(clinicRepository.findByApprovalStatus(ApprovalStatus.PENDING)).thenReturn(List.of(new Clinic()));
+        when(clinicRepository.countByApprovalStatus(ApprovalStatus.PENDING)).thenReturn(1L);
 
-        Reservation r1 = new Reservation();
-        r1.setStatus(ReservationStatus.COMPLETED);
-        r1.setPrice(BigDecimal.valueOf(300));
+        when(reservationRepository.count()).thenReturn(2L);
+        when(reservationRepository.countByStatus(ReservationStatus.COMPLETED)).thenReturn(1L);
+        when(reservationRepository.countByStatus(ReservationStatus.CONFIRMED)).thenReturn(1L);
+        when(reservationRepository.countByStatus(ReservationStatus.PENDING_CONFIRMATION)).thenReturn(0L);
+        when(reservationRepository.countByStatus(ReservationStatus.CANCELLED)).thenReturn(0L);
+        when(reservationRepository.sumPriceByStatus(ReservationStatus.COMPLETED)).thenReturn(BigDecimal.valueOf(300));
 
-        Reservation r2 = new Reservation();
-        r2.setStatus(ReservationStatus.CONFIRMED);
-        r2.setPrice(BigDecimal.valueOf(250));
-
-        when(reservationRepository.findAll()).thenReturn(List.of(r1, r2));
         when(reviewRepository.count()).thenReturn(8L);
 
         DashboardStatsResponse stats = adminDashboardService.getDashboardStats();
@@ -143,23 +141,13 @@ class AdminDashboardServiceImplTest {
         u1.setRoles(java.util.Set.of(com.elevate.health_care.features.auth.enitity.UserRoles.DOCTOR));
         u1.setCreatedAt(Instant.now());
 
-        AppUser u2 = new AppUser();
-        u2.setId(UUID.randomUUID());
-        u2.setName("Bob Patient");
-        u2.setEmail("bob@patient.com");
-        u2.setPhone("+201022222222");
-        u2.setRoles(java.util.Set.of(com.elevate.health_care.features.auth.enitity.UserRoles.PATIENT));
-        u2.setCreatedAt(Instant.now());
+        when(authRepository.findAll(any(org.springframework.data.jpa.domain.Specification.class), any(org.springframework.data.domain.Pageable.class)))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(u1)));
 
-        when(authRepository.findAll()).thenReturn(List.of(u1, u2));
-
-        List<UserSummaryResponse> doctors = adminDashboardService.listUsers("DOCTOR", null);
-        assertEquals(1, doctors.size());
-        assertEquals("Alice Doctor", doctors.get(0).name());
-
-        List<UserSummaryResponse> searchBob = adminDashboardService.listUsers(null, "bob");
-        assertEquals(1, searchBob.size());
-        assertEquals("Bob Patient", searchBob.get(0).name());
+        org.springframework.data.domain.Page<UserSummaryResponse> doctors =
+                adminDashboardService.listUsers("DOCTOR", null, org.springframework.data.domain.PageRequest.of(0, 10));
+        assertEquals(1, doctors.getContent().size());
+        assertEquals("Alice Doctor", doctors.getContent().get(0).name());
     }
 
     @Test
