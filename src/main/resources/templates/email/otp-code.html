@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{email/fragments/layout :: html}">
+      th:replace="~{email/fragments/layout :: layout(~{::content})}">
 <body>
     <div th:fragment="content">
         <h2 style="margin-top: 0; color: #0f172a; font-size: 22px;" th:text="#{email.otp.heading}">Reset your password</h2>

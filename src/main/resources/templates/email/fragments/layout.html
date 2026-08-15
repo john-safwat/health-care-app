@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org"
+      th:fragment="layout(content)"
       th:attr="dir=${#locale != null and #locale.language == 'ar' ? 'rtl' : 'ltr'},lang=${#locale != null ? #locale.language : 'en'}">
 <head>
     <meta charset="UTF-8">

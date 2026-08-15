@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{email/fragments/layout :: html}">
+      th:replace="~{email/fragments/layout :: layout(~{::content})}">
 <body>
     <div th:fragment="content">
         <span class="badge" style="background-color: #fef3c7; color: #92400e;">Security Alert</span>
