@@ -55,7 +55,7 @@ Entity: `features/doctor/entity/DoctorProfile.java`. PK shared via `@MapsId`.
 | `id` (= `user_id`) | uuid PK / FK → `users.id` | `@MapsId` |
 | `bio` | text (`@Lob`) | |
 | `pricePerVisit` | numeric | `BigDecimal` |
-| `specialties` | collection table `doctor_profiles_specialties` (varchar) | `@ElementCollection` |
+| `specialties` | collection table `doctor_profiles_specialties` (varchar) | `@ElementCollection`; see `V11__repair_baseline_missing_tables.sql` note below — this table was found missing on a baselined environment despite being declared in `V1` |
 
 ### `doctor_credentials` — credentials under a doctor
 Entity: `features/doctor/entity/Credential.java`. `@OneToMany(mappedBy = "doctor")` from `DoctorProfile`.
@@ -292,3 +292,4 @@ One row is inserted every time a token pair is minted (login, any `register*`, o
 - The `users.email` / `users.phone` unique constraints are the authority for duplicate-registration detection — `AuthServiceImpl` catches `DataIntegrityViolationException` and rethrows a typed domain exception rather than pre-checking with a SELECT (`CLAUDE.md` §10).
 - Identity equality on every entity is by database `id` only (no `@Data` on entities — `CLAUDE.md` §5.2).
 - Schema evolution is managed via Flyway migrations (`V1` through `V9` in `common`, and `V10` vendor-specific: `V10__add_partial_unique_index_on_active_reservations.sql` creating `uk_reservations_doctor_slot_active` partial unique index on active `PENDING_CONFIRMATION`/`CONFIRMED` slots) with Hibernate `ddl-auto=validate`.
+- **`spring.flyway.baseline-on-migrate=true` / `baseline-version=1` gotcha:** on any database Flyway finds non-empty with no `flyway_schema_history` table, it *stamps* a baseline row for `V1` without ever executing `V1`'s SQL. If such a database is later found to be missing one of `V1`'s tables (observed for `doctor_profiles_specialties` — see `docs/walkthroughs/2026-08-15_repair-baseline-missing-tables.md`), Flyway will never (re)create it, since `V1` is skipped and no later migration re-declares it. `V11__repair_baseline_missing_tables.sql` re-issues every `V1` table as `CREATE TABLE IF NOT EXISTS` to close that gap — safe no-op wherever `V1` actually ran, backfill wherever it didn't.
