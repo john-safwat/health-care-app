@@ -138,6 +138,24 @@ ClinicAdminProfileUpdateRequest(permissionsLevel)
 InviteDoctorRequest(doctorEmail: @NotBlank @Email)
 ```
 
+## Specialty (`features/specialty/`)
+
+Public catalog and administrative endpoints for medical specialties.
+
+| Method | Path | Request body | Response body | Status | Role |
+|---|---|---|---|---|---|
+| GET | `/api/v1/specialties` | — | `List<SpecialtyResponse>` | 200 | Public (`Accept-Language` localized) |
+| GET | `/api/v1/specialties/{id}` | — | `SpecialtyResponse` | 200 | Public (`Accept-Language` localized) |
+| POST | `/api/v1/specialties` | `CreateSpecialtyRequest` | `SpecialtyDetailResponse` | 201 (`Location` header) | `ADMIN` |
+| PATCH | `/api/v1/specialties/{id}` | `UpdateSpecialtyRequest` | `SpecialtyDetailResponse` | 200 | `ADMIN` |
+
+```
+CreateSpecialtyRequest(code: @NotBlank @Pattern, nameEn: @NotBlank, nameAr: @NotBlank, descriptionEn, descriptionAr, iconUrl, isActive)
+UpdateSpecialtyRequest(nameEn, nameAr, descriptionEn, descriptionAr, iconUrl, isActive)
+SpecialtyResponse(id, code, name, description, iconUrl, isActive)
+SpecialtyDetailResponse(id, code, nameEn, nameAr, descriptionEn, descriptionAr, iconUrl, isActive, createdAt, updatedAt)
+```
+
 ## Error responses
 
 Every handled exception maps to a `BaseResponseBody.Fail` envelope via `HealthCareExceptionHandler`:
@@ -151,7 +169,6 @@ Every handled exception maps to a `BaseResponseBody.Fail` envelope via `HealthCa
 
 ## Not built yet (tracked, out of scope of this pass)
 
-- Specialty decision & matching model (Phase 2).
 - Doctor / Clinic availability slot generation & search (Phase 3).
 - Reservations & appointment booking (Phase 4).
 - Notifications (Phase 5).

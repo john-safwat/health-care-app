@@ -38,6 +38,7 @@
 - **Platform Admin** exposes `GET`/`PATCH /api/v1/admins/me` and clinic creation `POST /api/v1/clinics`. `AdminProfileUpdateRequest` deliberately excludes `permissionsLevel` to prevent self-escalation.
 - **Clinic Admin** exposes `GET`/`PATCH /api/v1/clinic-admins/me`, clinic profile modification `PATCH /api/v1/clinics/{id}` (authorized strictly against the caller's assigned `clinicId`), and doctor invitation/removal `POST /api/v1/clinic-admins/me/clinic/doctors/invite` and `DELETE /api/v1/clinic-admins/me/clinic/doctors/{doctorId}`.
 - **Clinic** (`features/clinic/controller/ClinicController.java`) exposes public `GET /api/v1/clinics/{id}` and `GET /api/v1/clinics/{id}/doctors` alongside `POST /api/v1/clinics` (`ADMIN`) and `PATCH /api/v1/clinics/{id}` (`CLINIC_ADMIN`).
+- **Specialty** (`features/specialty/controller/SpecialtyController.java`) exposes public `GET /api/v1/specialties` and `GET /api/v1/specialties/{id}` (localized via `Accept-Language`) alongside `POST /api/v1/specialties` (`ADMIN`) and `PATCH /api/v1/specialties/{id}` (`ADMIN`).
 
 `common/exception/EntityNotFoundException.java` (new) is thrown by every profile/sub-resource lookup and mapped to `404` (`error.entityNotFound`) by `HealthCareExceptionHandler`.
 

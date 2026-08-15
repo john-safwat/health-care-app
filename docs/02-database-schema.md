@@ -119,6 +119,21 @@ Entity: `features/clinic/entity/DoctorClinicAffiliation.java`.
 
 Unique constraint: `(doctor_id, clinic_id)`.
 
+### `specialties` — medical specialty catalog
+Entity: `features/specialty/entity/Specialty.java` (extends `BaseEntity`).
+
+| column | type | notes |
+| --- | --- | --- |
+| `id` | uuid PK | `@GeneratedValue(strategy = UUID)` |
+| `code` | varchar(50) unique not null | canonical code (e.g. `CARDIOLOGY`, `DERMATOLOGY`) |
+| `name_en` | varchar(100) not null | English display name |
+| `name_ar` | varchar(100) not null | Arabic display name |
+| `description_en` | text | English description |
+| `description_ar` | text | Arabic description |
+| `icon_url` | varchar(500) | SVG/PNG icon URL |
+| `is_active` | boolean not null | default `true` |
+| `created_at`, `created_by`, `updated_at`, `updated_by` | timestamptz / varchar | from `BaseEntity` |
+
 ### `refresh_tokens` — issued-refresh-token revocation store
 Entity: `features/auth/enitity/RefreshToken.java`. `@ManyToOne` (unidirectional — no back-reference collection on `AppUser`) to `users`.
 
@@ -139,4 +154,4 @@ One row is inserted every time a token pair is minted (login, any `register*`, o
 - `@MapsId` one-to-one associations default to `LAZY` (`CLAUDE.md` §5.2).
 - The `users.email` / `users.phone` unique constraints are the authority for duplicate-registration detection — `AuthServiceImpl` catches `DataIntegrityViolationException` and rethrows a typed domain exception rather than pre-checking with a SELECT (`CLAUDE.md` §10).
 - Identity equality on every entity is by database `id` only (no `@Data` on entities — `CLAUDE.md` §5.2).
-- Schema evolution is managed via Flyway migrations (`V1__baseline_existing_schema.sql`, `V2__create_clinic_tables.sql`) with Hibernate `ddl-auto=validate`.
+- Schema evolution is managed via Flyway migrations (`V1__baseline_existing_schema.sql`, `V2__create_clinic_tables.sql`, `V3__create_specialty_tables.sql`) with Hibernate `ddl-auto=validate`.
