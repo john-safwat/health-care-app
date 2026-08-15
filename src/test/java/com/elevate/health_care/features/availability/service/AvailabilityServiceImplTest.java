@@ -9,6 +9,7 @@ import com.elevate.health_care.features.availability.entity.DoctorSchedule;
 import com.elevate.health_care.features.availability.entity.DoctorScheduleOverride;
 import com.elevate.health_care.features.availability.repository.DoctorScheduleOverrideRepository;
 import com.elevate.health_care.features.availability.repository.DoctorScheduleRepository;
+import com.elevate.health_care.features.reservation.service.ReservationService;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -31,7 +32,7 @@ class AvailabilityServiceImplTest {
     private DoctorScheduleOverrideRepository doctorScheduleOverrideRepository;
 
     @Mock
-    private com.elevate.health_care.features.reservation.repository.ReservationRepository reservationRepository;
+    private ReservationService reservationService;
 
     private AvailabilityServiceImpl availabilityService;
 
@@ -40,7 +41,7 @@ class AvailabilityServiceImplTest {
         availabilityService = new AvailabilityServiceImpl(
                 doctorScheduleRepository,
                 doctorScheduleOverrideRepository,
-                reservationRepository
+                reservationService
         );
     }
 
@@ -64,6 +65,8 @@ class AvailabilityServiceImplTest {
                 .thenReturn(Collections.emptyList());
         when(doctorScheduleRepository.findByDoctorIdAndClinicIdAndDayOfWeekAndIsActiveTrue(doctorId, clinicId, DayOfWeek.MONDAY))
                 .thenReturn(List.of(schedule));
+        when(reservationService.findActiveSlotStartTimes(doctorId, monday))
+                .thenReturn(List.of());
 
         List<AvailableSlotDto> slots = availabilityService.getAvailableSlots(doctorId, clinicId, monday);
 
@@ -107,6 +110,8 @@ class AvailabilityServiceImplTest {
 
         when(doctorScheduleOverrideRepository.findByDoctorIdAndOverrideDate(doctorId, monday))
                 .thenReturn(List.of(override));
+        when(reservationService.findActiveSlotStartTimes(doctorId, monday))
+                .thenReturn(List.of());
 
         List<AvailableSlotDto> slots = availabilityService.getAvailableSlots(doctorId, null, monday);
 

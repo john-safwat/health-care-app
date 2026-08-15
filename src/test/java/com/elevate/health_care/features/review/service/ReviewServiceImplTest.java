@@ -3,24 +3,28 @@ package com.elevate.health_care.features.review.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.elevate.health_care.common.exception.EntityNotFoundException;
-import com.elevate.health_care.features.auth.enitity.AppUser;
-import com.elevate.health_care.features.auth.repository.AuthRepository;
-import com.elevate.health_care.features.clinic.repository.ClinicRepository;
-import com.elevate.health_care.features.reservation.entity.Reservation;
+import com.elevate.health_care.features.admin.dto.UserSummaryResponse;
+import com.elevate.health_care.features.auth.service.UserDirectoryService;
+import com.elevate.health_care.features.clinic.service.ClinicService;
+import com.elevate.health_care.features.reservation.dto.ReservationResponse;
 import com.elevate.health_care.features.reservation.entity.ReservationStatus;
-import com.elevate.health_care.features.reservation.repository.ReservationRepository;
+import com.elevate.health_care.features.reservation.entity.ReservationType;
+import com.elevate.health_care.features.reservation.service.ReservationService;
 import com.elevate.health_care.features.review.dto.CreateReviewRequest;
 import com.elevate.health_care.features.review.dto.ReviewResponse;
 import com.elevate.health_care.features.review.dto.ReviewSummaryResponse;
 import com.elevate.health_care.features.review.entity.Review;
 import com.elevate.health_care.features.review.mapper.ReviewMapper;
 import com.elevate.health_care.features.review.repository.ReviewRepository;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -30,6 +34,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mapstruct.factory.Mappers;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 
 @ExtendWith(MockitoExtension.class)
 class ReviewServiceImplTest {
@@ -37,11 +44,11 @@ class ReviewServiceImplTest {
     @Mock
     private ReviewRepository reviewRepository;
     @Mock
-    private ReservationRepository reservationRepository;
+    private ReservationService reservationService;
     @Mock
-    private AuthRepository authRepository;
+    private UserDirectoryService userDirectoryService;
     @Mock
-    private ClinicRepository clinicRepository;
+    private ClinicService clinicService;
 
     private ReviewMapper reviewMapper;
     private ReviewServiceImpl reviewService;
@@ -51,10 +58,10 @@ class ReviewServiceImplTest {
         reviewMapper = Mappers.getMapper(ReviewMapper.class);
         reviewService = new ReviewServiceImpl(
                 reviewRepository,
-                reservationRepository,
+                reservationService,
                 reviewMapper,
-                authRepository,
-                clinicRepository
+                userDirectoryService,
+                clinicService
         );
     }
 
@@ -64,13 +71,15 @@ class ReviewServiceImplTest {
         UUID doctorId = UUID.randomUUID();
         UUID reservationId = UUID.randomUUID();
 
-        Reservation reservation = new Reservation();
-        reservation.setId(reservationId);
-        reservation.setPatientId(patientId);
-        reservation.setDoctorId(doctorId);
-        reservation.setStatus(ReservationStatus.COMPLETED);
+        ReservationResponse reservation = new ReservationResponse(
+                reservationId, patientId, "Patient", "+201000000000",
+                null, null, doctorId, "Doctor", null, null,
+                ReservationType.IN_PERSON, ReservationStatus.COMPLETED,
+                LocalDate.now(), LocalTime.of(10, 0), LocalTime.of(10, 30),
+                BigDecimal.valueOf(300), null, null, null, Instant.now(), Instant.now()
+        );
 
-        when(reservationRepository.findById(reservationId)).thenReturn(Optional.of(reservation));
+        when(reservationService.getReservationDirect(reservationId)).thenReturn(reservation);
         when(reviewRepository.existsByReservationId(reservationId)).thenReturn(false);
         when(reviewRepository.save(any(Review.class))).thenAnswer(i -> {
             Review r = i.getArgument(0);
@@ -94,12 +103,15 @@ class ReviewServiceImplTest {
         UUID patientId = UUID.randomUUID();
         UUID reservationId = UUID.randomUUID();
 
-        Reservation reservation = new Reservation();
-        reservation.setId(reservationId);
-        reservation.setPatientId(patientId);
-        reservation.setStatus(ReservationStatus.CONFIRMED);
+        ReservationResponse reservation = new ReservationResponse(
+                reservationId, patientId, "Patient", "+201000000000",
+                null, null, UUID.randomUUID(), "Doctor", null, null,
+                ReservationType.IN_PERSON, ReservationStatus.CONFIRMED,
+                LocalDate.now(), LocalTime.of(10, 0), LocalTime.of(10, 30),
+                BigDecimal.valueOf(300), null, null, null, Instant.now(), Instant.now()
+        );
 
-        when(reservationRepository.findById(reservationId)).thenReturn(Optional.of(reservation));
+        when(reservationService.getReservationDirect(reservationId)).thenReturn(reservation);
 
         CreateReviewRequest request = new CreateReviewRequest(reservationId, 5, "Too early", false);
 
@@ -112,12 +124,15 @@ class ReviewServiceImplTest {
         UUID otherPatientId = UUID.randomUUID();
         UUID reservationId = UUID.randomUUID();
 
-        Reservation reservation = new Reservation();
-        reservation.setId(reservationId);
-        reservation.setPatientId(otherPatientId);
-        reservation.setStatus(ReservationStatus.COMPLETED);
+        ReservationResponse reservation = new ReservationResponse(
+                reservationId, otherPatientId, "Patient", "+201000000000",
+                null, null, UUID.randomUUID(), "Doctor", null, null,
+                ReservationType.IN_PERSON, ReservationStatus.COMPLETED,
+                LocalDate.now(), LocalTime.of(10, 0), LocalTime.of(10, 30),
+                BigDecimal.valueOf(300), null, null, null, Instant.now(), Instant.now()
+        );
 
-        when(reservationRepository.findById(reservationId)).thenReturn(Optional.of(reservation));
+        when(reservationService.getReservationDirect(reservationId)).thenReturn(reservation);
 
         CreateReviewRequest request = new CreateReviewRequest(reservationId, 5, "Unauthorized", false);
 
@@ -129,12 +144,15 @@ class ReviewServiceImplTest {
         UUID patientId = UUID.randomUUID();
         UUID reservationId = UUID.randomUUID();
 
-        Reservation reservation = new Reservation();
-        reservation.setId(reservationId);
-        reservation.setPatientId(patientId);
-        reservation.setStatus(ReservationStatus.COMPLETED);
+        ReservationResponse reservation = new ReservationResponse(
+                reservationId, patientId, "Patient", "+201000000000",
+                null, null, UUID.randomUUID(), "Doctor", null, null,
+                ReservationType.IN_PERSON, ReservationStatus.COMPLETED,
+                LocalDate.now(), LocalTime.of(10, 0), LocalTime.of(10, 30),
+                BigDecimal.valueOf(300), null, null, null, Instant.now(), Instant.now()
+        );
 
-        when(reservationRepository.findById(reservationId)).thenReturn(Optional.of(reservation));
+        when(reservationService.getReservationDirect(reservationId)).thenReturn(reservation);
         when(reviewRepository.existsByReservationId(reservationId)).thenReturn(true);
 
         CreateReviewRequest request = new CreateReviewRequest(reservationId, 5, "Duplicate", false);
@@ -160,21 +178,21 @@ class ReviewServiceImplTest {
         r2.setRating(4);
         r2.setAnonymous(false);
 
-        AppUser patient2 = new AppUser();
-        patient2.setId(r2.getPatientId());
-        patient2.setName("Jane Doe");
+        UserSummaryResponse patient2 = new UserSummaryResponse(
+                r2.getPatientId(), "Jane Doe", "jane@example.com", "+201000000000", "PATIENT", Instant.now()
+        );
 
-        AppUser docUser = new AppUser();
-        docUser.setId(doctorId);
-        docUser.setName("Dr. Test");
+        UserSummaryResponse docUser = new UserSummaryResponse(
+                doctorId, "Dr. Test", "doc@example.com", "+201000000000", "DOCTOR", Instant.now()
+        );
 
-        org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(0, 10);
+        Pageable pageable = PageRequest.of(0, 10);
         when(reviewRepository.findByDoctorIdOrderByCreatedAtDesc(doctorId, pageable))
-                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(r1, r2)));
+                .thenReturn(new PageImpl<>(List.of(r1, r2), pageable, 2));
         when(reviewRepository.findByDoctorIdOrderByCreatedAtDesc(doctorId)).thenReturn(List.of(r1, r2));
         when(reviewRepository.countByDoctorId(doctorId)).thenReturn(2L);
-        when(authRepository.findById(doctorId)).thenReturn(Optional.of(docUser));
-        when(authRepository.findById(r2.getPatientId())).thenReturn(Optional.of(patient2));
+        when(userDirectoryService.getUserSummary(doctorId)).thenReturn(Optional.of(docUser));
+        when(userDirectoryService.getUserSummary(r2.getPatientId())).thenReturn(Optional.of(patient2));
 
         ReviewSummaryResponse summary = reviewService.getDoctorReviews(doctorId, pageable);
 

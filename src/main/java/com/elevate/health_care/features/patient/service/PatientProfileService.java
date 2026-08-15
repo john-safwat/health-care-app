@@ -23,4 +23,14 @@ public interface PatientProfileService {
     DependentResponse updateDependent(UUID patientId, UUID dependentId, DependentRequest request);
 
     void removeDependent(UUID patientId, UUID dependentId);
+
+    void createProfile(com.elevate.health_care.features.auth.enitity.AppUser user, com.elevate.health_care.features.auth.dto.RegisterPatientRequest request);
+
+    PatientProfileResponse getPatientProfileById(UUID patientId);
+
+    java.util.Map<UUID, PatientProfileResponse> getPatientProfilesByIds(java.util.Collection<UUID> patientIds);
+
+    boolean isDependentOwnedByPatient(UUID patientId, UUID dependentId);
+
+    long countPatients();
 }

@@ -11,4 +11,6 @@ public interface ClinicAdminProfileService {
     ClinicAdminProfileResponse updateMyProfile(UUID adminId, ClinicAdminProfileUpdateRequest request);
 
     UUID getClinicId(UUID adminId);
+
+    void createProfile(com.elevate.health_care.features.auth.enitity.AppUser user, com.elevate.health_care.features.auth.dto.RegisterClinicAdminRequest request);
 }

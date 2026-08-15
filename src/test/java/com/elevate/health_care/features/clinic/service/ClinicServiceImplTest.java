@@ -12,6 +12,7 @@ import com.elevate.health_care.features.admin.service.ClinicAdminProfileService;
 import com.elevate.health_care.features.auth.enitity.AppUser;
 import com.elevate.health_care.features.auth.enitity.UserRoles;
 import com.elevate.health_care.features.auth.repository.AuthRepository;
+import com.elevate.health_care.features.auth.service.UserDirectoryService;
 import com.elevate.health_care.features.clinic.dto.AddressDto;
 import com.elevate.health_care.features.clinic.dto.ClinicResponse;
 import com.elevate.health_care.features.clinic.dto.CreateClinicRequest;
@@ -49,7 +50,7 @@ class ClinicServiceImplTest {
     private DoctorClinicAffiliationRepository affiliationRepository;
 
     @Mock
-    private AuthRepository authRepository;
+    private UserDirectoryService userDirectoryService;
 
     @Mock
     private ClinicAdminProfileService clinicAdminProfileService;
@@ -64,7 +65,7 @@ class ClinicServiceImplTest {
                 clinicRepository,
                 affiliationRepository,
                 clinicMapper,
-                authRepository,
+                userDirectoryService,
                 clinicAdminProfileService
         );
     }
@@ -179,7 +180,7 @@ class ClinicServiceImplTest {
         doctor.setRoles(Set.of(UserRoles.DOCTOR));
 
         when(clinicRepository.findById(clinicId)).thenReturn(Optional.of(clinic));
-        when(authRepository.findByEmail(doctorEmail)).thenReturn(Optional.of(doctor));
+        when(userDirectoryService.findUserByEmail(doctorEmail)).thenReturn(Optional.of(doctor));
         when(affiliationRepository.findByDoctorIdAndClinicId(doctorId, clinicId)).thenReturn(Optional.empty());
         when(affiliationRepository.save(any(DoctorClinicAffiliation.class))).thenAnswer(invocation -> {
             DoctorClinicAffiliation a = invocation.getArgument(0);
@@ -208,7 +209,7 @@ class ClinicServiceImplTest {
         patient.setRoles(Set.of(UserRoles.PATIENT));
 
         when(clinicRepository.findById(clinicId)).thenReturn(Optional.of(clinic));
-        when(authRepository.findByEmail(patientEmail)).thenReturn(Optional.of(patient));
+        when(userDirectoryService.findUserByEmail(patientEmail)).thenReturn(Optional.of(patient));
 
         assertThrows(IllegalArgumentException.class, () -> clinicService.inviteDoctor(clinicId, patientEmail));
     }

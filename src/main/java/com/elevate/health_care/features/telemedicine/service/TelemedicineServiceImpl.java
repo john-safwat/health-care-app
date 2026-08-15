@@ -1,11 +1,11 @@
 package com.elevate.health_care.features.telemedicine.service;
 
 import com.elevate.health_care.common.exception.EntityNotFoundException;
-import com.elevate.health_care.features.auth.enitity.AppUser;
-import com.elevate.health_care.features.auth.repository.AuthRepository;
-import com.elevate.health_care.features.reservation.entity.Reservation;
+import com.elevate.health_care.features.admin.dto.UserSummaryResponse;
+import com.elevate.health_care.features.auth.service.UserDirectoryService;
+import com.elevate.health_care.features.reservation.dto.ReservationResponse;
 import com.elevate.health_care.features.reservation.entity.ReservationType;
-import com.elevate.health_care.features.reservation.repository.ReservationRepository;
+import com.elevate.health_care.features.reservation.service.ReservationService;
 import com.elevate.health_care.features.telemedicine.dto.SendMessageRequest;
 import com.elevate.health_care.features.telemedicine.dto.TelemedicineMessageResponse;
 import com.elevate.health_care.features.telemedicine.dto.TelemedicineSessionResponse;
@@ -16,9 +16,10 @@ import com.elevate.health_care.features.telemedicine.mapper.TelemedicineMapper;
 import com.elevate.health_care.features.telemedicine.repository.TelemedicineMessageRepository;
 import com.elevate.health_care.features.telemedicine.repository.TelemedicineSessionRepository;
 import java.time.Instant;
-import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,22 +29,21 @@ public class TelemedicineServiceImpl implements TelemedicineService {
 
     private final TelemedicineSessionRepository sessionRepository;
     private final TelemedicineMessageRepository messageRepository;
-    private final ReservationRepository reservationRepository;
-    private final AuthRepository authRepository;
+    private final ReservationService reservationService;
+    private final UserDirectoryService userDirectoryService;
     private final TelemedicineMapper mapper;
 
     @Override
     @Transactional
     public TelemedicineSessionResponse getOrInitSession(UUID currentUserId, UUID reservationId) {
-        Reservation reservation = reservationRepository.findById(reservationId)
-                .orElseThrow(EntityNotFoundException::new);
+        ReservationResponse reservation = reservationService.getReservationDirect(reservationId);
 
-        if (reservation.getReservationType() != ReservationType.TELEMEDICINE) {
+        if (reservation.reservationType() != ReservationType.TELEMEDICINE) {
             throw new IllegalStateException("Reservation is not a telemedicine appointment.");
         }
 
-        boolean isPatient = reservation.getPatientId().equals(currentUserId);
-        boolean isDoctor = reservation.getDoctorId().equals(currentUserId);
+        boolean isPatient = reservation.patientId().equals(currentUserId);
+        boolean isDoctor = reservation.doctorId().equals(currentUserId);
         if (!isPatient && !isDoctor) {
             throw new EntityNotFoundException();
         }
@@ -52,8 +52,8 @@ public class TelemedicineServiceImpl implements TelemedicineService {
                 .orElseGet(() -> {
                     TelemedicineSession newSession = new TelemedicineSession();
                     newSession.setReservationId(reservationId);
-                    newSession.setDoctorId(reservation.getDoctorId());
-                    newSession.setPatientId(reservation.getPatientId());
+                    newSession.setDoctorId(reservation.doctorId());
+                    newSession.setPatientId(reservation.patientId());
                     newSession.setRoomId("room_" + UUID.randomUUID().toString().replace("-", "").substring(0, 16));
                     newSession.setSessionStatus(SessionStatus.SCHEDULED);
                     return sessionRepository.save(newSession);
@@ -111,10 +111,10 @@ public class TelemedicineServiceImpl implements TelemedicineService {
 
     @Override
     @Transactional(readOnly = true)
-    public org.springframework.data.domain.Page<TelemedicineMessageResponse> listMessages(
-            UUID currentUserId, UUID sessionId, org.springframework.data.domain.Pageable pageable) {
+    public Page<TelemedicineMessageResponse> listMessages(
+            UUID currentUserId, UUID sessionId, Pageable pageable) {
         getAuthorizedSession(currentUserId, sessionId);
-        org.springframework.data.domain.Page<TelemedicineMessage> messages =
+        Page<TelemedicineMessage> messages =
                 messageRepository.findBySessionIdOrderBySentAtAsc(sessionId, pageable);
         return messages.map(this::buildMessageResponse);
     }
@@ -132,11 +132,11 @@ public class TelemedicineServiceImpl implements TelemedicineService {
     }
 
     private TelemedicineSessionResponse buildSessionResponse(TelemedicineSession session) {
-        AppUser doctorUser = authRepository.findById(session.getDoctorId()).orElse(null);
-        String doctorName = (doctorUser != null) ? doctorUser.getName() : null;
+        UserSummaryResponse doctorUser = userDirectoryService.getUserSummary(session.getDoctorId()).orElse(null);
+        String doctorName = (doctorUser != null) ? doctorUser.name() : null;
 
-        AppUser patientUser = authRepository.findById(session.getPatientId()).orElse(null);
-        String patientName = (patientUser != null) ? patientUser.getName() : null;
+        UserSummaryResponse patientUser = userDirectoryService.getUserSummary(session.getPatientId()).orElse(null);
+        String patientName = (patientUser != null) ? patientUser.name() : null;
 
         return new TelemedicineSessionResponse(
                 session.getId(),
@@ -154,8 +154,8 @@ public class TelemedicineServiceImpl implements TelemedicineService {
     }
 
     private TelemedicineMessageResponse buildMessageResponse(TelemedicineMessage message) {
-        AppUser sender = authRepository.findById(message.getSenderId()).orElse(null);
-        String senderName = (sender != null) ? sender.getName() : "User";
+        UserSummaryResponse sender = userDirectoryService.getUserSummary(message.getSenderId()).orElse(null);
+        String senderName = (sender != null) ? sender.name() : "User";
 
         return new TelemedicineMessageResponse(
                 message.getId(),

@@ -36,4 +36,14 @@ public class AdminProfileServiceImpl implements AdminProfileService {
     private AdminProfile findProfile(UUID adminId) {
         return adminProfileRepository.findById(adminId).orElseThrow(EntityNotFoundException::new);
     }
+
+    @Override
+    @Transactional
+    public void createProfile(com.elevate.health_care.features.auth.enitity.AppUser user, com.elevate.health_care.features.auth.dto.RegisterAdminRequest request) {
+        AdminProfile profile = new AdminProfile();
+        profile.setUser(user);
+        profile.setDepartment(request.department());
+        profile.setPermissionsLevel(request.permissionsLevel());
+        adminProfileRepository.save(profile);
+    }
 }

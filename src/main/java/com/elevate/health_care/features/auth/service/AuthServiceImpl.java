@@ -4,35 +4,28 @@ import com.elevate.health_care.common.exception.EmailAlreadyRegisteredException;
 import com.elevate.health_care.common.exception.InvalidCredentialsException;
 import com.elevate.health_care.common.exception.PhoneAlreadyRegisteredException;
 import com.elevate.health_care.common.security.JWTService;
-import com.elevate.health_care.features.admin.entity.AdminProfile;
-import com.elevate.health_care.features.admin.entity.ClinicAdminProfile;
-import com.elevate.health_care.features.admin.repository.AdminProfileRepository;
-import com.elevate.health_care.features.admin.repository.ClinicAdminProfileRepository;
+import com.elevate.health_care.features.admin.service.AdminProfileService;
+import com.elevate.health_care.features.admin.service.ClinicAdminProfileService;
 import com.elevate.health_care.features.auth.dto.AuthResponse;
 import com.elevate.health_care.features.auth.dto.LoginRequest;
 import com.elevate.health_care.features.auth.dto.RefreshTokenRequest;
 import com.elevate.health_care.features.auth.dto.RegisterAdminRequest;
 import com.elevate.health_care.features.auth.dto.RegisterClinicAdminRequest;
 import com.elevate.health_care.features.auth.dto.RegisterDoctorRequest;
-import com.elevate.health_care.features.auth.dto.RegisterDoctorRequest.CredentialInput;
 import com.elevate.health_care.features.auth.dto.RegisterPatientRequest;
 import com.elevate.health_care.features.auth.enitity.AppUser;
 import com.elevate.health_care.features.auth.enitity.RefreshToken;
 import com.elevate.health_care.features.auth.enitity.UserRoles;
 import com.elevate.health_care.features.auth.repository.AuthRepository;
 import com.elevate.health_care.features.auth.repository.RefreshTokenRepository;
-import com.elevate.health_care.features.doctor.entity.Credential;
-import com.elevate.health_care.features.doctor.entity.DoctorProfile;
-import com.elevate.health_care.features.doctor.repository.DoctorProfileRepository;
-import com.elevate.health_care.features.patient.entity.PatientProfile;
-import com.elevate.health_care.features.patient.repository.PatientProfileRepository;
+import com.elevate.health_care.features.doctor.service.DoctorProfileService;
+import com.elevate.health_care.features.patient.service.PatientProfileService;
 import io.jsonwebtoken.JwtException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Base64;
 import java.util.EnumSet;
-import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -55,33 +48,17 @@ import org.springframework.transaction.annotation.Transactional;
  * {@link InvalidCredentialsException} so a failed login never reveals which side failed.
  *
  * <p>Each {@code register*} method builds an {@link AppUser} carrying a single-element
- * {@link UserRoles} role, persists it, then persists the linked {@code *Profile} (whose
- * {@code @MapsId} copies the {@code AppUser.id}). Email/phone uniqueness is enforced by the
- * database ({@code users.email} / {@code users.phone} unique constraints); a
- * {@link DataIntegrityViolationException} from the save is rethrown as a domain exception — no
- * pre-save SELECT (CLAUDE.md §10). The email-vs-phone disambiguation inspects the constraint
- * name from the root cause; this is Postgres-specific (see {@link #duplicateException}).
- *
- * <p>{@link #login} and every {@code register*} method mint a fresh access token
- * ({@link JWTService#generateToken}) and refresh token ({@link JWTService#generateRefreshToken})
- * via {@link #toAuthResponse}, persisting the refresh token's SHA-256 hash as a
- * {@link RefreshToken} row so it can be revoked before its natural expiry.
- * {@link #refreshToken} rotates a presented refresh token — validates it, revokes it, and mints a
- * new access + refresh token pair — so presenting the same (now-revoked) token a second time is
- * rejected as reuse. {@link #logout} revokes a refresh token outright. Both translate a
- * malformed/expired/tampered token ({@link JwtException}) into the same
- * {@link InvalidCredentialsException} used by {@link #login}'s failure path, rather than letting
- * the raw JWT exception escape as an unhandled 500 (CLAUDE.md §10).
+ * {@link UserRoles} role, persists it, then delegates to the respective profile service.
  */
 @Service
 @RequiredArgsConstructor
 public class AuthServiceImpl implements AuthService {
 
     private final AuthRepository appUserRepository;
-    private final PatientProfileRepository patientProfileRepository;
-    private final DoctorProfileRepository doctorProfileRepository;
-    private final ClinicAdminProfileRepository clinicAdminProfileRepository;
-    private final AdminProfileRepository adminProfileRepository;
+    private final PatientProfileService patientProfileService;
+    private final DoctorProfileService doctorProfileService;
+    private final ClinicAdminProfileService clinicAdminProfileService;
+    private final AdminProfileService adminProfileService;
     private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
@@ -105,12 +82,7 @@ public class AuthServiceImpl implements AuthService {
     public AuthResponse registerPatient(RegisterPatientRequest request) {
         AppUser user = persistUser(request.name(), request.email(), request.phone(),
                 request.password(), UserRoles.PATIENT);
-
-        PatientProfile profile = new PatientProfile();
-        profile.setUser(user);
-        profile.setDob(request.dob());
-        profile.setAllergies(request.allergies());
-        patientProfileRepository.save(profile);
+        patientProfileService.createProfile(user, request);
         return toAuthResponse(user);
     }
 
@@ -119,24 +91,7 @@ public class AuthServiceImpl implements AuthService {
     public AuthResponse registerDoctor(RegisterDoctorRequest request) {
         AppUser user = persistUser(request.name(), request.email(), request.phone(),
                 request.password(), UserRoles.DOCTOR);
-
-        DoctorProfile profile = new DoctorProfile();
-        profile.setUser(user);
-        profile.setBio(request.bio());
-        profile.setSpecialties(request.specialties());
-        profile.setPricePerVisit(request.pricePerVisit());
-        List<Credential> credentials = request.credentials().stream()
-                .map(input -> {
-                    Credential credential = new Credential();
-                    credential.setTitle(input.title());
-                    credential.setIssuer(input.issuer());
-                    credential.setYear(input.year());
-                    credential.setDoctor(profile); // keep both sides of the bidirectional link in sync
-                    return credential;
-                })
-                .toList();
-        profile.setCredentials(credentials);
-        doctorProfileRepository.save(profile);
+        doctorProfileService.createProfile(user, request);
         return toAuthResponse(user);
     }
 
@@ -146,12 +101,7 @@ public class AuthServiceImpl implements AuthService {
     public AuthResponse registerClinicAdmin(RegisterClinicAdminRequest request) {
         AppUser user = persistUser(request.name(), request.email(), request.phone(),
                 request.password(), UserRoles.CLINIC_ADMIN);
-
-        ClinicAdminProfile profile = new ClinicAdminProfile();
-        profile.setUser(user);
-        profile.setPermissionsLevel(request.permissionsLevel());
-        // clinicId is intentionally left null — assigned during provisioning by an Admin.
-        clinicAdminProfileRepository.save(profile);
+        clinicAdminProfileService.createProfile(user, request);
         return toAuthResponse(user);
     }
 
@@ -161,12 +111,7 @@ public class AuthServiceImpl implements AuthService {
     public AuthResponse registerAdmin(RegisterAdminRequest request) {
         AppUser user = persistUser(request.name(), request.email(), request.phone(),
                 request.password(), UserRoles.ADMIN);
-
-        AdminProfile profile = new AdminProfile();
-        profile.setUser(user);
-        profile.setDepartment(request.department());
-        profile.setPermissionsLevel(request.permissionsLevel());
-        adminProfileRepository.save(profile);
+        adminProfileService.createProfile(user, request);
         return toAuthResponse(user);
     }
 

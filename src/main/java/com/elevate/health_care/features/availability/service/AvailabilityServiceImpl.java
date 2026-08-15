@@ -5,13 +5,13 @@ import com.elevate.health_care.features.availability.entity.DoctorSchedule;
 import com.elevate.health_care.features.availability.entity.DoctorScheduleOverride;
 import com.elevate.health_care.features.availability.repository.DoctorScheduleOverrideRepository;
 import com.elevate.health_care.features.availability.repository.DoctorScheduleRepository;
-import com.elevate.health_care.features.reservation.entity.ReservationStatus;
-import com.elevate.health_care.features.reservation.repository.ReservationRepository;
+import com.elevate.health_care.features.reservation.service.ReservationService;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -23,14 +23,9 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class AvailabilityServiceImpl implements AvailabilityService {
 
-    private static final Set<ReservationStatus> ACTIVE_RESERVATION_STATUSES = Set.of(
-            ReservationStatus.PENDING_CONFIRMATION,
-            ReservationStatus.CONFIRMED
-    );
-
     private final DoctorScheduleRepository doctorScheduleRepository;
     private final DoctorScheduleOverrideRepository doctorScheduleOverrideRepository;
-    private final ReservationRepository reservationRepository;
+    private final ReservationService reservationService;
 
     @Override
     @Transactional(readOnly = true)
@@ -49,7 +44,10 @@ public class AvailabilityServiceImpl implements AvailabilityService {
             return Collections.emptyList();
         }
 
-        // 2. Custom time window from override (if present)
+        // 2. Query taken slots for the doctor & date via public reservation service
+        Set<LocalTime> bookedStartTimes = new HashSet<>(reservationService.findActiveSlotStartTimes(doctorId, date));
+
+        // 3. Custom time window from override (if present)
         DoctorScheduleOverride customHoursOverride = overrides.stream()
                 .filter(o -> o.getCustomStartTime() != null && o.getCustomEndTime() != null)
                 .findFirst()
@@ -62,19 +60,20 @@ public class AvailabilityServiceImpl implements AvailabilityService {
                     slots,
                     date,
                     doctorId,
-                    clinicId != null ? clinicId : customHoursOverride.getClinicId(),
+                    customHoursOverride.getClinicId() != null ? customHoursOverride.getClinicId() : clinicId,
                     customHoursOverride.getCustomStartTime(),
                     customHoursOverride.getCustomEndTime(),
-                    30
+                    30,
+                    bookedStartTimes
             );
             return slots;
         }
 
-        // 3. Recurring weekly schedules
-        DayOfWeek dayOfWeek = date.getDayOfWeek();
+        // 4. Default schedule
+        DayOfWeek dow = date.getDayOfWeek();
         List<DoctorSchedule> schedules = (clinicId != null)
-                ? doctorScheduleRepository.findByDoctorIdAndClinicIdAndDayOfWeekAndIsActiveTrue(doctorId, clinicId, dayOfWeek)
-                : doctorScheduleRepository.findByDoctorIdAndDayOfWeekAndIsActiveTrue(doctorId, dayOfWeek);
+                ? doctorScheduleRepository.findByDoctorIdAndClinicIdAndDayOfWeekAndIsActiveTrue(doctorId, clinicId, dow)
+                : doctorScheduleRepository.findByDoctorIdAndDayOfWeekAndIsActiveTrue(doctorId, dow);
 
         for (DoctorSchedule schedule : schedules) {
             sliceIntoSlots(
@@ -84,7 +83,8 @@ public class AvailabilityServiceImpl implements AvailabilityService {
                     schedule.getClinicId(),
                     schedule.getStartTime(),
                     schedule.getEndTime(),
-                    schedule.getSlotDurationMinutes() > 0 ? schedule.getSlotDurationMinutes() : 30
+                    schedule.getSlotDurationMinutes() > 0 ? schedule.getSlotDurationMinutes() : 30,
+                    bookedStartTimes
             );
         }
 
@@ -98,15 +98,13 @@ public class AvailabilityServiceImpl implements AvailabilityService {
             UUID clinicId,
             LocalTime start,
             LocalTime end,
-            int durationMinutes
+            int durationMinutes,
+            Set<LocalTime> bookedStartTimes
     ) {
         LocalTime current = start;
         while (!current.plusMinutes(durationMinutes).isAfter(end)) {
             LocalTime next = current.plusMinutes(durationMinutes);
-            boolean isBooked = reservationRepository.existsByDoctorIdAndAppointmentDateAndStartTimeAndStatusIn(
-                    doctorId, date, current, ACTIVE_RESERVATION_STATUSES
-            );
-            if (!isBooked) {
+            if (!bookedStartTimes.contains(current)) {
                 slots.add(new AvailableSlotDto(date, current, next, doctorId, clinicId));
             }
             current = next;

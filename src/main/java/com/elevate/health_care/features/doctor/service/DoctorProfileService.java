@@ -21,4 +21,16 @@ public interface DoctorProfileService {
     CredentialResponse addCredential(UUID doctorId, CredentialRequest request);
 
     void removeCredential(UUID doctorId, UUID credentialId);
+
+    void createProfile(com.elevate.health_care.features.auth.enitity.AppUser user, com.elevate.health_care.features.auth.dto.RegisterDoctorRequest request);
+
+    DoctorProfileResponse getDoctorProfileById(UUID doctorId);
+
+    java.util.Map<UUID, DoctorProfileResponse> getDoctorProfilesByIds(java.util.Collection<UUID> doctorIds);
+
+    long countDoctors();
+
+    org.springframework.data.domain.Page<com.elevate.health_care.features.availability.dto.DoctorSearchResult> searchDoctors(
+            com.elevate.health_care.features.availability.dto.DoctorSearchCriteria criteria,
+            org.springframework.data.domain.Pageable pageable);
 }

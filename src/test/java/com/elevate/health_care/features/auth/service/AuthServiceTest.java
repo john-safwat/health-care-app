@@ -14,8 +14,8 @@ import com.elevate.health_care.common.exception.EmailAlreadyRegisteredException;
 import com.elevate.health_care.common.exception.InvalidCredentialsException;
 import com.elevate.health_care.common.exception.PhoneAlreadyRegisteredException;
 import com.elevate.health_care.common.security.JWTService;
-import com.elevate.health_care.features.admin.repository.AdminProfileRepository;
-import com.elevate.health_care.features.admin.repository.ClinicAdminProfileRepository;
+import com.elevate.health_care.features.admin.service.AdminProfileService;
+import com.elevate.health_care.features.admin.service.ClinicAdminProfileService;
 import com.elevate.health_care.features.auth.dto.AuthResponse;
 import com.elevate.health_care.features.auth.dto.LoginRequest;
 import com.elevate.health_care.features.auth.dto.RefreshTokenRequest;
@@ -29,8 +29,8 @@ import com.elevate.health_care.features.auth.enitity.RefreshToken;
 import com.elevate.health_care.features.auth.enitity.UserRoles;
 import com.elevate.health_care.features.auth.repository.AuthRepository;
 import com.elevate.health_care.features.auth.repository.RefreshTokenRepository;
-import com.elevate.health_care.features.doctor.repository.DoctorProfileRepository;
-import com.elevate.health_care.features.patient.repository.PatientProfileRepository;
+import com.elevate.health_care.features.doctor.service.DoctorProfileService;
+import com.elevate.health_care.features.patient.service.PatientProfileService;
 import io.jsonwebtoken.MalformedJwtException;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -64,13 +64,13 @@ class AuthServiceTest {
     @Mock
     private AuthRepository appUserRepository;
     @Mock
-    private PatientProfileRepository patientProfileRepository;
+    private PatientProfileService patientProfileService;
     @Mock
-    private DoctorProfileRepository doctorProfileRepository;
+    private DoctorProfileService doctorProfileService;
     @Mock
-    private ClinicAdminProfileRepository clinicAdminProfileRepository;
+    private ClinicAdminProfileService clinicAdminProfileService;
     @Mock
-    private AdminProfileRepository adminProfileRepository;
+    private AdminProfileService adminProfileService;
     @Mock
     private RefreshTokenRepository refreshTokenRepository;
     @Mock
@@ -159,7 +159,7 @@ class AuthServiceTest {
                 List.of("penicillin")));
 
         assertTrue(response.roles().contains(UserRoles.PATIENT));
-        verify(patientProfileRepository).save(any());
+        verify(patientProfileService).createProfile(any(), any());
     }
 
     @Test
@@ -177,7 +177,7 @@ class AuthServiceTest {
                 List.of(new CredentialInput("MD", "Johns Hopkins", 2010))));
 
         assertTrue(response.roles().contains(UserRoles.DOCTOR));
-        verify(doctorProfileRepository).save(any());
+        verify(doctorProfileService).createProfile(any(), any());
     }
 
     @Test
@@ -193,7 +193,7 @@ class AuthServiceTest {
                 "Admin", "admin@clinic.com", "+201234567890", STRONG_PASSWORD, "FULL"));
 
         assertTrue(response.roles().contains(UserRoles.CLINIC_ADMIN));
-        verify(clinicAdminProfileRepository).save(any());
+        verify(clinicAdminProfileService).createProfile(any(), any());
     }
 
     @Test
@@ -209,7 +209,7 @@ class AuthServiceTest {
                 "Root", "root@example.com", "+201234567890", STRONG_PASSWORD, "OPS", "SUPER"));
 
         assertTrue(response.roles().contains(UserRoles.ADMIN));
-        verify(adminProfileRepository).save(any());
+        verify(adminProfileService).createProfile(any(), any());
     }
 
     // ---- duplicate handling ----

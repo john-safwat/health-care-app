@@ -42,4 +42,13 @@ public class ClinicAdminProfileServiceImpl implements ClinicAdminProfileService 
                 .orElseThrow(EntityNotFoundException::new);
         return profile.getClinicId();
     }
+
+    @Override
+    @Transactional
+    public void createProfile(com.elevate.health_care.features.auth.enitity.AppUser user, com.elevate.health_care.features.auth.dto.RegisterClinicAdminRequest request) {
+        ClinicAdminProfile profile = new ClinicAdminProfile();
+        profile.setUser(user);
+        profile.setPermissionsLevel(request.permissionsLevel());
+        clinicAdminProfileRepository.save(profile);
+    }
 }

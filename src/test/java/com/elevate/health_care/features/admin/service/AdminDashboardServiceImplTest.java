@@ -9,80 +9,74 @@ import static org.mockito.Mockito.when;
 import com.elevate.health_care.features.admin.dto.ClinicApprovalRequest;
 import com.elevate.health_care.features.admin.dto.DashboardStatsResponse;
 import com.elevate.health_care.features.admin.dto.UserSummaryResponse;
-import com.elevate.health_care.features.auth.enitity.AppUser;
-import com.elevate.health_care.features.auth.repository.AuthRepository;
+import com.elevate.health_care.features.auth.service.UserDirectoryService;
 import com.elevate.health_care.features.clinic.dto.ClinicResponse;
 import com.elevate.health_care.features.clinic.entity.ApprovalStatus;
-import com.elevate.health_care.features.clinic.entity.Clinic;
-import com.elevate.health_care.features.clinic.mapper.ClinicMapper;
-import com.elevate.health_care.features.clinic.repository.ClinicRepository;
-import com.elevate.health_care.features.doctor.repository.DoctorProfileRepository;
-import com.elevate.health_care.features.patient.repository.PatientProfileRepository;
-import com.elevate.health_care.features.reservation.entity.Reservation;
+import com.elevate.health_care.features.clinic.service.ClinicService;
+import com.elevate.health_care.features.doctor.service.DoctorProfileService;
+import com.elevate.health_care.features.patient.service.PatientProfileService;
 import com.elevate.health_care.features.reservation.entity.ReservationStatus;
-import com.elevate.health_care.features.reservation.repository.ReservationRepository;
-import com.elevate.health_care.features.review.entity.Review;
-import com.elevate.health_care.features.review.repository.ReviewRepository;
+import com.elevate.health_care.features.reservation.service.ReservationService;
+import com.elevate.health_care.features.review.service.ReviewService;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mapstruct.factory.Mappers;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 
 @ExtendWith(MockitoExtension.class)
 class AdminDashboardServiceImplTest {
 
     @Mock
-    private PatientProfileRepository patientProfileRepository;
+    private PatientProfileService patientProfileService;
     @Mock
-    private DoctorProfileRepository doctorProfileRepository;
+    private DoctorProfileService doctorProfileService;
     @Mock
-    private ClinicRepository clinicRepository;
+    private ClinicService clinicService;
     @Mock
-    private ReservationRepository reservationRepository;
+    private ReservationService reservationService;
     @Mock
-    private ReviewRepository reviewRepository;
+    private ReviewService reviewService;
     @Mock
-    private AuthRepository authRepository;
+    private UserDirectoryService userDirectoryService;
 
-    private ClinicMapper clinicMapper;
     private AdminDashboardServiceImpl adminDashboardService;
 
     @BeforeEach
     void setUp() {
-        clinicMapper = Mappers.getMapper(ClinicMapper.class);
         adminDashboardService = new AdminDashboardServiceImpl(
-                patientProfileRepository,
-                doctorProfileRepository,
-                clinicRepository,
-                reservationRepository,
-                reviewRepository,
-                authRepository,
-                clinicMapper
+                patientProfileService,
+                doctorProfileService,
+                clinicService,
+                reservationService,
+                reviewService,
+                userDirectoryService
         );
     }
 
     @Test
     void getDashboardStats_aggregatesCountersAndRevenue() {
-        when(patientProfileRepository.count()).thenReturn(10L);
-        when(doctorProfileRepository.count()).thenReturn(5L);
-        when(clinicRepository.count()).thenReturn(3L);
-        when(clinicRepository.countByApprovalStatus(ApprovalStatus.PENDING)).thenReturn(1L);
+        when(patientProfileService.countPatients()).thenReturn(10L);
+        when(doctorProfileService.countDoctors()).thenReturn(5L);
+        when(clinicService.countClinics()).thenReturn(3L);
+        when(clinicService.countPendingClinics()).thenReturn(1L);
 
-        when(reservationRepository.count()).thenReturn(2L);
-        when(reservationRepository.countByStatus(ReservationStatus.COMPLETED)).thenReturn(1L);
-        when(reservationRepository.countByStatus(ReservationStatus.CONFIRMED)).thenReturn(1L);
-        when(reservationRepository.countByStatus(ReservationStatus.PENDING_CONFIRMATION)).thenReturn(0L);
-        when(reservationRepository.countByStatus(ReservationStatus.CANCELLED)).thenReturn(0L);
-        when(reservationRepository.sumPriceByStatus(ReservationStatus.COMPLETED)).thenReturn(BigDecimal.valueOf(300));
+        when(reservationService.countReservations()).thenReturn(2L);
+        when(reservationService.countReservationsByStatus(ReservationStatus.COMPLETED)).thenReturn(1L);
+        when(reservationService.countReservationsByStatus(ReservationStatus.CONFIRMED)).thenReturn(1L);
+        when(reservationService.countReservationsByStatus(ReservationStatus.PENDING_CONFIRMATION)).thenReturn(0L);
+        when(reservationService.countReservationsByStatus(ReservationStatus.CANCELLED)).thenReturn(0L);
+        when(reservationService.sumCompletedRevenue()).thenReturn(BigDecimal.valueOf(300));
 
-        when(reviewRepository.count()).thenReturn(8L);
+        when(reviewService.countReviews()).thenReturn(8L);
 
         DashboardStatsResponse stats = adminDashboardService.getDashboardStats();
 
@@ -99,15 +93,16 @@ class AdminDashboardServiceImplTest {
     }
 
     @Test
-    void approveClinic_setsApproved() {
+    void approveClinic_delegatesToClinicService() {
         UUID clinicId = UUID.randomUUID();
-        Clinic clinic = new Clinic();
-        clinic.setId(clinicId);
-        clinic.setName("Test Clinic");
-        clinic.setApprovalStatus(ApprovalStatus.PENDING);
+        ClinicResponse clinic = new ClinicResponse(
+                clinicId, "Test Clinic", null, "+201000000000",
+                List.of(), List.of(), List.of(), List.of(),
+                BigDecimal.ZERO, ApprovalStatus.APPROVED, "UTC",
+                Instant.now(), Instant.now()
+        );
 
-        when(clinicRepository.findById(clinicId)).thenReturn(Optional.of(clinic));
-        when(clinicRepository.save(any(Clinic.class))).thenAnswer(i -> i.getArgument(0));
+        when(clinicService.approveClinic(clinicId)).thenReturn(clinic);
 
         ClinicResponse response = adminDashboardService.approveClinic(clinicId);
 
@@ -115,51 +110,45 @@ class AdminDashboardServiceImplTest {
     }
 
     @Test
-    void rejectClinic_setsRejected() {
+    void rejectClinic_delegatesToClinicService() {
         UUID clinicId = UUID.randomUUID();
-        Clinic clinic = new Clinic();
-        clinic.setId(clinicId);
-        clinic.setName("Test Clinic");
-        clinic.setApprovalStatus(ApprovalStatus.PENDING);
-
-        when(clinicRepository.findById(clinicId)).thenReturn(Optional.of(clinic));
-        when(clinicRepository.save(any(Clinic.class))).thenAnswer(i -> i.getArgument(0));
+        ClinicResponse clinic = new ClinicResponse(
+                clinicId, "Test Clinic", null, "+201000000000",
+                List.of(), List.of(), List.of(), List.of(),
+                BigDecimal.ZERO, ApprovalStatus.REJECTED, "UTC",
+                Instant.now(), Instant.now()
+        );
 
         ClinicApprovalRequest request = new ClinicApprovalRequest("Incomplete documentation");
+        when(clinicService.rejectClinic(clinicId, "Incomplete documentation")).thenReturn(clinic);
+
         ClinicResponse response = adminDashboardService.rejectClinic(clinicId, request);
 
         assertEquals(ApprovalStatus.REJECTED, response.approvalStatus());
     }
 
     @Test
-    void listUsers_filtersByRoleAndSearch() {
-        AppUser u1 = new AppUser();
-        u1.setId(UUID.randomUUID());
-        u1.setName("Alice Doctor");
-        u1.setEmail("alice@doctor.com");
-        u1.setPhone("+201011111111");
-        u1.setRoles(java.util.Set.of(com.elevate.health_care.features.auth.enitity.UserRoles.DOCTOR));
-        u1.setCreatedAt(Instant.now());
+    void listUsers_delegatesToUserDirectoryService() {
+        UUID userId = UUID.randomUUID();
+        UserSummaryResponse u1 = new UserSummaryResponse(
+                userId, "Alice Doctor", "alice@doctor.com", "+201011111111", "DOCTOR", Instant.now()
+        );
 
-        when(authRepository.findAll(any(org.springframework.data.jpa.domain.Specification.class), any(org.springframework.data.domain.Pageable.class)))
-                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(u1)));
+        Pageable pageable = PageRequest.of(0, 10);
+        when(userDirectoryService.searchUsers("DOCTOR", null, pageable))
+                .thenReturn(new PageImpl<>(List.of(u1), pageable, 1));
 
-        org.springframework.data.domain.Page<UserSummaryResponse> doctors =
-                adminDashboardService.listUsers("DOCTOR", null, org.springframework.data.domain.PageRequest.of(0, 10));
+        Page<UserSummaryResponse> doctors = adminDashboardService.listUsers("DOCTOR", null, pageable);
         assertEquals(1, doctors.getContent().size());
         assertEquals("Alice Doctor", doctors.getContent().get(0).name());
     }
 
     @Test
-    void moderateReview_deletesReview() {
+    void moderateReview_delegatesToReviewService() {
         UUID reviewId = UUID.randomUUID();
-        Review review = new Review();
-        review.setId(reviewId);
-
-        when(reviewRepository.findById(reviewId)).thenReturn(Optional.of(review));
 
         adminDashboardService.moderateReview(reviewId);
 
-        verify(reviewRepository).delete(review);
+        verify(reviewService).deleteReviewByAdmin(reviewId);
     }
 }

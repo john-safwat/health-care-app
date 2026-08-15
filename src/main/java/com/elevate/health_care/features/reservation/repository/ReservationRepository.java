@@ -55,4 +55,10 @@ public interface ReservationRepository extends JpaRepository<Reservation, UUID> 
 
     @Query("SELECT COALESCE(SUM(r.price), 0) FROM Reservation r WHERE r.status = :status")
     BigDecimal sumPriceByStatus(@Param("status") ReservationStatus status);
+
+    @Query("SELECT r.startTime FROM Reservation r WHERE r.doctorId = :doctorId AND r.appointmentDate = :appointmentDate AND r.status IN :statuses")
+    List<LocalTime> findActiveSlotTimesByDoctorAndDate(
+            @Param("doctorId") UUID doctorId,
+            @Param("appointmentDate") LocalDate appointmentDate,
+            @Param("statuses") Collection<ReservationStatus> statuses);
 }

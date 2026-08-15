@@ -26,4 +26,16 @@ public interface ReservationService {
     ReservationResponse cancelReservation(UUID currentUserId, UUID reservationId, CancelReservationRequest request);
 
     ReservationResponse updateReservationStatus(UUID doctorOrAdminId, UUID reservationId, UpdateReservationStatusRequest request);
+
+    ReservationResponse getReservationDirect(UUID reservationId);
+
+    void updateReservationStatusDirect(UUID reservationId, ReservationStatus newStatus);
+
+    long countReservations();
+
+    long countReservationsByStatus(ReservationStatus status);
+
+    java.math.BigDecimal sumCompletedRevenue();
+
+    java.util.List<java.time.LocalTime> findActiveSlotStartTimes(UUID doctorId, LocalDate date);
 }

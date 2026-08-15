@@ -4,7 +4,7 @@ import com.elevate.health_care.common.exception.EntityNotFoundException;
 import com.elevate.health_care.features.admin.service.ClinicAdminProfileService;
 import com.elevate.health_care.features.auth.enitity.AppUser;
 import com.elevate.health_care.features.auth.enitity.UserRoles;
-import com.elevate.health_care.features.auth.repository.AuthRepository;
+import com.elevate.health_care.features.auth.service.UserDirectoryService;
 import com.elevate.health_care.features.clinic.dto.ClinicResponse;
 import com.elevate.health_care.features.clinic.dto.CreateClinicRequest;
 import com.elevate.health_care.features.clinic.dto.DoctorAffiliationResponse;
@@ -19,10 +19,15 @@ import com.elevate.health_care.features.clinic.repository.DoctorClinicAffiliatio
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,7 +39,7 @@ public class ClinicServiceImpl implements ClinicService {
     private final ClinicRepository clinicRepository;
     private final DoctorClinicAffiliationRepository affiliationRepository;
     private final ClinicMapper clinicMapper;
-    private final AuthRepository authRepository;
+    private final UserDirectoryService userDirectoryService;
     private final ClinicAdminProfileService clinicAdminProfileService;
 
     @Override
@@ -108,7 +113,7 @@ public class ClinicServiceImpl implements ClinicService {
         Clinic clinic = clinicRepository.findById(clinicId)
                 .orElseThrow(EntityNotFoundException::new);
 
-        AppUser doctor = authRepository.findByEmail(doctorEmail)
+        AppUser doctor = userDirectoryService.findUserByEmail(doctorEmail)
                 .orElseThrow(EntityNotFoundException::new);
 
         if (doctor.getRoles() == null || !doctor.getRoles().contains(UserRoles.DOCTOR)) {
@@ -154,7 +159,7 @@ public class ClinicServiceImpl implements ClinicService {
         affiliation.setRespondedAt(Instant.now());
         DoctorClinicAffiliation saved = affiliationRepository.save(affiliation);
 
-        AppUser doctor = authRepository.findById(doctorId).orElse(null);
+        AppUser doctor = userDirectoryService.findUserById(doctorId).orElse(null);
         Clinic clinic = clinicRepository.findById(affiliation.getClinicId()).orElse(null);
 
         return mapAffiliationResponse(saved, doctor, clinic);
@@ -182,7 +187,7 @@ public class ClinicServiceImpl implements ClinicService {
 
         return affiliations.stream()
                 .map(aff -> {
-                    AppUser doctor = authRepository.findById(aff.getDoctorId()).orElse(null);
+                    AppUser doctor = userDirectoryService.findUserById(aff.getDoctorId()).orElse(null);
                     return mapAffiliationResponse(aff, doctor, clinic);
                 })
                 .toList();
@@ -191,7 +196,7 @@ public class ClinicServiceImpl implements ClinicService {
     @Override
     @Transactional(readOnly = true)
     public List<DoctorAffiliationResponse> listDoctorAffiliations(UUID doctorId) {
-        AppUser doctor = authRepository.findById(doctorId)
+        AppUser doctor = userDirectoryService.findUserById(doctorId)
                 .orElseThrow(EntityNotFoundException::new);
 
         List<DoctorClinicAffiliation> affiliations = affiliationRepository.findByDoctorId(doctorId);
@@ -202,6 +207,77 @@ public class ClinicServiceImpl implements ClinicService {
                     return mapAffiliationResponse(aff, doctor, clinic);
                 })
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<UUID, ClinicResponse> getClinicsByIds(Collection<UUID> clinicIds) {
+        if (clinicIds == null || clinicIds.isEmpty()) {
+            return Map.of();
+        }
+        return clinicRepository.findAllById(clinicIds).stream()
+                .map(clinicMapper::toResponse)
+                .collect(Collectors.toMap(ClinicResponse::id, c -> c));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public long countClinics() {
+        return clinicRepository.count();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public long countPendingClinics() {
+        return clinicRepository.countByApprovalStatus(ApprovalStatus.PENDING);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<ClinicResponse> listClinics(ApprovalStatus status, Pageable pageable) {
+        if (status != null) {
+            return clinicRepository.findByApprovalStatus(status, pageable).map(clinicMapper::toResponse);
+        }
+        return clinicRepository.findAll(pageable).map(clinicMapper::toResponse);
+    }
+
+    @Override
+    @Transactional
+    public ClinicResponse approveClinic(UUID clinicId) {
+        Clinic clinic = clinicRepository.findById(clinicId)
+                .orElseThrow(EntityNotFoundException::new);
+        clinic.setApprovalStatus(ApprovalStatus.APPROVED);
+        return clinicMapper.toResponse(clinicRepository.save(clinic));
+    }
+
+    @Override
+    @Transactional
+    public ClinicResponse rejectClinic(UUID clinicId, String reason) {
+        Clinic clinic = clinicRepository.findById(clinicId)
+                .orElseThrow(EntityNotFoundException::new);
+        clinic.setApprovalStatus(ApprovalStatus.REJECTED);
+        return clinicMapper.toResponse(clinicRepository.save(clinic));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public org.springframework.data.domain.Page<com.elevate.health_care.features.availability.dto.ClinicSearchResult> searchClinics(
+            com.elevate.health_care.features.availability.dto.ClinicSearchCriteria criteria,
+            org.springframework.data.domain.Pageable pageable) {
+        org.springframework.data.jpa.domain.Specification<Clinic> spec =
+                com.elevate.health_care.features.availability.specification.ClinicSearchSpecification.withCriteria(criteria);
+
+        org.springframework.data.domain.Page<Clinic> clinicsPage = clinicRepository.findAll(spec, pageable);
+
+        return clinicsPage.map(clinic -> new com.elevate.health_care.features.availability.dto.ClinicSearchResult(
+                clinic.getId(),
+                clinic.getName(),
+                clinicMapper.toDto(clinic.getAddress()),
+                clinic.getPhone(),
+                clinic.getSpecialties() != null ? clinic.getSpecialties() : List.of(),
+                clinic.getFacilities() != null ? clinic.getFacilities() : List.of(),
+                clinic.getRatingAvg()
+        ));
     }
 
     private DoctorAffiliationResponse mapAffiliationResponse(

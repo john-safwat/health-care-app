@@ -1,13 +1,13 @@
 package com.elevate.health_care.features.review.service;
 
 import com.elevate.health_care.common.exception.EntityNotFoundException;
-import com.elevate.health_care.features.auth.enitity.AppUser;
-import com.elevate.health_care.features.auth.repository.AuthRepository;
-import com.elevate.health_care.features.clinic.entity.Clinic;
-import com.elevate.health_care.features.clinic.repository.ClinicRepository;
-import com.elevate.health_care.features.reservation.entity.Reservation;
+import com.elevate.health_care.features.admin.dto.UserSummaryResponse;
+import com.elevate.health_care.features.auth.service.UserDirectoryService;
+import com.elevate.health_care.features.clinic.dto.ClinicResponse;
+import com.elevate.health_care.features.clinic.service.ClinicService;
+import com.elevate.health_care.features.reservation.dto.ReservationResponse;
 import com.elevate.health_care.features.reservation.entity.ReservationStatus;
-import com.elevate.health_care.features.reservation.repository.ReservationRepository;
+import com.elevate.health_care.features.reservation.service.ReservationService;
 import com.elevate.health_care.features.review.dto.CreateReviewRequest;
 import com.elevate.health_care.features.review.dto.ReviewResponse;
 import com.elevate.health_care.features.review.dto.ReviewSummaryResponse;
@@ -19,6 +19,8 @@ import java.math.RoundingMode;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,22 +29,21 @@ import org.springframework.transaction.annotation.Transactional;
 public class ReviewServiceImpl implements ReviewService {
 
     private final ReviewRepository reviewRepository;
-    private final ReservationRepository reservationRepository;
+    private final ReservationService reservationService;
     private final ReviewMapper reviewMapper;
-    private final AuthRepository authRepository;
-    private final ClinicRepository clinicRepository;
+    private final UserDirectoryService userDirectoryService;
+    private final ClinicService clinicService;
 
     @Override
     @Transactional
     public ReviewResponse createReview(UUID patientId, CreateReviewRequest request) {
-        Reservation reservation = reservationRepository.findById(request.reservationId())
-                .orElseThrow(EntityNotFoundException::new);
+        ReservationResponse reservation = reservationService.getReservationDirect(request.reservationId());
 
-        if (!reservation.getPatientId().equals(patientId)) {
+        if (!reservation.patientId().equals(patientId)) {
             throw new EntityNotFoundException();
         }
 
-        if (reservation.getStatus() != ReservationStatus.COMPLETED) {
+        if (reservation.status() != ReservationStatus.COMPLETED) {
             throw new IllegalStateException("Reviews can only be submitted for completed appointments.");
         }
 
@@ -52,8 +53,8 @@ public class ReviewServiceImpl implements ReviewService {
 
         Review review = reviewMapper.toEntity(request);
         review.setPatientId(patientId);
-        review.setDoctorId(reservation.getDoctorId());
-        review.setClinicId(reservation.getClinicId());
+        review.setDoctorId(reservation.doctorId());
+        review.setClinicId(reservation.clinicId());
 
         Review saved = reviewRepository.save(review);
         return buildResponse(saved);
@@ -61,32 +62,28 @@ public class ReviewServiceImpl implements ReviewService {
 
     @Override
     @Transactional(readOnly = true)
-    public ReviewSummaryResponse getDoctorReviews(UUID doctorId, org.springframework.data.domain.Pageable pageable) {
-        org.springframework.data.domain.Page<Review> reviewsPage =
-                reviewRepository.findByDoctorIdOrderByCreatedAtDesc(doctorId, pageable);
+    public ReviewSummaryResponse getDoctorReviews(UUID doctorId, Pageable pageable) {
+        Page<Review> reviewsPage = reviewRepository.findByDoctorIdOrderByCreatedAtDesc(doctorId, pageable);
         List<Review> allReviews = reviewRepository.findByDoctorIdOrderByCreatedAtDesc(doctorId);
         double avg = calculateAverage(allReviews);
-        org.springframework.data.domain.Page<ReviewResponse> responsePage = reviewsPage.map(this::buildResponse);
+        Page<ReviewResponse> responsePage = reviewsPage.map(this::buildResponse);
         return new ReviewSummaryResponse(avg, reviewRepository.countByDoctorId(doctorId), responsePage);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public ReviewSummaryResponse getClinicReviews(UUID clinicId, org.springframework.data.domain.Pageable pageable) {
-        org.springframework.data.domain.Page<Review> reviewsPage =
-                reviewRepository.findByClinicIdOrderByCreatedAtDesc(clinicId, pageable);
+    public ReviewSummaryResponse getClinicReviews(UUID clinicId, Pageable pageable) {
+        Page<Review> reviewsPage = reviewRepository.findByClinicIdOrderByCreatedAtDesc(clinicId, pageable);
         List<Review> allReviews = reviewRepository.findByClinicIdOrderByCreatedAtDesc(clinicId);
         double avg = calculateAverage(allReviews);
-        org.springframework.data.domain.Page<ReviewResponse> responsePage = reviewsPage.map(this::buildResponse);
+        Page<ReviewResponse> responsePage = reviewsPage.map(this::buildResponse);
         return new ReviewSummaryResponse(avg, reviewRepository.countByClinicId(clinicId), responsePage);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public org.springframework.data.domain.Page<ReviewResponse> listMyReviews(
-            UUID patientId, org.springframework.data.domain.Pageable pageable) {
-        org.springframework.data.domain.Page<Review> reviews =
-                reviewRepository.findByPatientIdOrderByCreatedAtDesc(patientId, pageable);
+    public Page<ReviewResponse> listMyReviews(UUID patientId, Pageable pageable) {
+        Page<Review> reviews = reviewRepository.findByPatientIdOrderByCreatedAtDesc(patientId, pageable);
         return reviews.map(this::buildResponse);
     }
 
@@ -103,6 +100,20 @@ public class ReviewServiceImpl implements ReviewService {
         reviewRepository.delete(review);
     }
 
+    @Override
+    @Transactional
+    public void deleteReviewByAdmin(UUID reviewId) {
+        Review review = reviewRepository.findById(reviewId)
+                .orElseThrow(EntityNotFoundException::new);
+        reviewRepository.delete(review);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public long countReviews() {
+        return reviewRepository.count();
+    }
+
     private double calculateAverage(List<Review> reviews) {
         if (reviews == null || reviews.isEmpty()) {
             return 0.0;
@@ -117,17 +128,20 @@ public class ReviewServiceImpl implements ReviewService {
         if (r.isAnonymous()) {
             patientName = "Anonymous Patient";
         } else {
-            AppUser patientUser = authRepository.findById(r.getPatientId()).orElse(null);
-            patientName = (patientUser != null) ? patientUser.getName() : "Patient";
+            UserSummaryResponse patientUser = userDirectoryService.getUserSummary(r.getPatientId()).orElse(null);
+            patientName = (patientUser != null) ? patientUser.name() : "Patient";
         }
 
-        AppUser doctorUser = authRepository.findById(r.getDoctorId()).orElse(null);
-        String doctorName = (doctorUser != null) ? doctorUser.getName() : null;
+        UserSummaryResponse doctorUser = userDirectoryService.getUserSummary(r.getDoctorId()).orElse(null);
+        String doctorName = (doctorUser != null) ? doctorUser.name() : null;
 
         String clinicName = null;
         if (r.getClinicId() != null) {
-            Clinic clinic = clinicRepository.findById(r.getClinicId()).orElse(null);
-            clinicName = (clinic != null) ? clinic.getName() : null;
+            try {
+                ClinicResponse clinic = clinicService.getClinicById(r.getClinicId());
+                clinicName = (clinic != null) ? clinic.name() : null;
+            } catch (Exception ignored) {
+            }
         }
 
         return new ReviewResponse(

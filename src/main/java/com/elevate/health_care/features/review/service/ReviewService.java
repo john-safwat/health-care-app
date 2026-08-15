@@ -18,4 +18,8 @@ public interface ReviewService {
     Page<ReviewResponse> listMyReviews(UUID patientId, Pageable pageable);
 
     void deleteReview(UUID patientId, UUID reviewId);
+
+    void deleteReviewByAdmin(UUID reviewId);
+
+    long countReviews();
 }

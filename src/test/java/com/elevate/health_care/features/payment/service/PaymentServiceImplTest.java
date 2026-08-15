@@ -8,8 +8,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.elevate.health_care.common.exception.EntityNotFoundException;
-import com.elevate.health_care.features.auth.enitity.AppUser;
-import com.elevate.health_care.features.auth.repository.AuthRepository;
+import com.elevate.health_care.features.admin.dto.UserSummaryResponse;
+import com.elevate.health_care.features.auth.service.UserDirectoryService;
 import com.elevate.health_care.features.payment.dto.CheckoutRequest;
 import com.elevate.health_care.features.payment.dto.PaymentResponse;
 import com.elevate.health_care.features.payment.dto.RefundRequest;
@@ -18,10 +18,14 @@ import com.elevate.health_care.features.payment.entity.PaymentMethod;
 import com.elevate.health_care.features.payment.entity.PaymentStatus;
 import com.elevate.health_care.features.payment.mapper.PaymentMapper;
 import com.elevate.health_care.features.payment.repository.PaymentRepository;
-import com.elevate.health_care.features.reservation.entity.Reservation;
+import com.elevate.health_care.features.reservation.dto.ReservationResponse;
 import com.elevate.health_care.features.reservation.entity.ReservationStatus;
-import com.elevate.health_care.features.reservation.repository.ReservationRepository;
+import com.elevate.health_care.features.reservation.entity.ReservationType;
+import com.elevate.health_care.features.reservation.service.ReservationService;
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -32,6 +36,10 @@ import org.mapstruct.factory.Mappers;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 
 @ExtendWith(MockitoExtension.class)
 class PaymentServiceImplTest {
@@ -39,9 +47,9 @@ class PaymentServiceImplTest {
     @Mock
     private PaymentRepository paymentRepository;
     @Mock
-    private ReservationRepository reservationRepository;
+    private ReservationService reservationService;
     @Mock
-    private AuthRepository authRepository;
+    private UserDirectoryService userDirectoryService;
     @Mock
     private ApplicationEventPublisher eventPublisher;
 
@@ -53,8 +61,8 @@ class PaymentServiceImplTest {
         paymentMapper = Mappers.getMapper(PaymentMapper.class);
         paymentService = new PaymentServiceImpl(
                 paymentRepository,
-                reservationRepository,
-                authRepository,
+                reservationService,
+                userDirectoryService,
                 paymentMapper,
                 eventPublisher
         );
@@ -65,25 +73,42 @@ class PaymentServiceImplTest {
         UUID patientId = UUID.randomUUID();
         UUID reservationId = UUID.randomUUID();
 
-        Reservation reservation = new Reservation();
-        reservation.setId(reservationId);
-        reservation.setPatientId(patientId);
-        reservation.setDoctorId(UUID.randomUUID());
-        reservation.setPrice(BigDecimal.valueOf(350));
-        reservation.setStatus(ReservationStatus.PENDING_CONFIRMATION);
+        ReservationResponse reservation = new ReservationResponse(
+                reservationId,
+                patientId,
+                "Patient Name",
+                "+201000000000",
+                null,
+                null,
+                UUID.randomUUID(),
+                "Doctor Name",
+                null,
+                null,
+                ReservationType.IN_PERSON,
+                ReservationStatus.PENDING_CONFIRMATION,
+                LocalDate.now(),
+                LocalTime.of(10, 0),
+                LocalTime.of(10, 30),
+                BigDecimal.valueOf(350),
+                null,
+                null,
+                null,
+                Instant.now(),
+                Instant.now()
+        );
 
-        AppUser patientUser = new AppUser();
-        patientUser.setId(patientId);
-        patientUser.setName("Patient Name");
+        UserSummaryResponse patientUser = new UserSummaryResponse(
+                patientId, "Patient Name", "patient@example.com", "+201000000000", "PATIENT", Instant.now()
+        );
 
-        when(reservationRepository.findById(reservationId)).thenReturn(Optional.of(reservation));
+        when(reservationService.getReservationDirect(reservationId)).thenReturn(reservation);
         when(paymentRepository.findByReservationId(reservationId)).thenReturn(Optional.empty());
         when(paymentRepository.save(any(Payment.class))).thenAnswer(i -> {
             Payment p = i.getArgument(0);
             p.setId(UUID.randomUUID());
             return p;
         });
-        when(authRepository.findById(patientId)).thenReturn(Optional.of(patientUser));
+        when(userDirectoryService.getUserSummary(patientId)).thenReturn(Optional.of(patientUser));
 
         CheckoutRequest request = new CheckoutRequest(reservationId, PaymentMethod.CREDIT_CARD);
         PaymentResponse response = paymentService.checkout(patientId, request);
@@ -92,8 +117,7 @@ class PaymentServiceImplTest {
         assertEquals(PaymentStatus.COMPLETED, response.paymentStatus());
         assertEquals(BigDecimal.valueOf(350), response.amount());
         assertEquals("EGP", response.currency());
-        assertEquals(ReservationStatus.CONFIRMED, reservation.getStatus());
-        verify(reservationRepository).save(reservation);
+        verify(reservationService).updateReservationStatusDirect(reservationId, ReservationStatus.CONFIRMED);
     }
 
     @Test
@@ -101,12 +125,31 @@ class PaymentServiceImplTest {
         UUID patientId = UUID.randomUUID();
         UUID reservationId = UUID.randomUUID();
 
-        Reservation reservation = new Reservation();
-        reservation.setId(reservationId);
-        reservation.setPatientId(patientId);
-        reservation.setStatus(ReservationStatus.CANCELLED);
+        ReservationResponse reservation = new ReservationResponse(
+                reservationId,
+                patientId,
+                "Patient Name",
+                "+201000000000",
+                null,
+                null,
+                UUID.randomUUID(),
+                "Doctor Name",
+                null,
+                null,
+                ReservationType.IN_PERSON,
+                ReservationStatus.CANCELLED,
+                LocalDate.now(),
+                LocalTime.of(10, 0),
+                LocalTime.of(10, 30),
+                BigDecimal.valueOf(350),
+                null,
+                null,
+                null,
+                Instant.now(),
+                Instant.now()
+        );
 
-        when(reservationRepository.findById(reservationId)).thenReturn(Optional.of(reservation));
+        when(reservationService.getReservationDirect(reservationId)).thenReturn(reservation);
 
         CheckoutRequest request = new CheckoutRequest(reservationId, PaymentMethod.CREDIT_CARD);
         assertThrows(IllegalStateException.class, () -> paymentService.checkout(patientId, request));
@@ -118,11 +161,31 @@ class PaymentServiceImplTest {
         UUID otherPatientId = UUID.randomUUID();
         UUID reservationId = UUID.randomUUID();
 
-        Reservation reservation = new Reservation();
-        reservation.setId(reservationId);
-        reservation.setPatientId(patientId);
+        ReservationResponse reservation = new ReservationResponse(
+                reservationId,
+                patientId,
+                "Patient Name",
+                "+201000000000",
+                null,
+                null,
+                UUID.randomUUID(),
+                "Doctor Name",
+                null,
+                null,
+                ReservationType.IN_PERSON,
+                ReservationStatus.PENDING_CONFIRMATION,
+                LocalDate.now(),
+                LocalTime.of(10, 0),
+                LocalTime.of(10, 30),
+                BigDecimal.valueOf(350),
+                null,
+                null,
+                null,
+                Instant.now(),
+                Instant.now()
+        );
 
-        when(reservationRepository.findById(reservationId)).thenReturn(Optional.of(reservation));
+        when(reservationService.getReservationDirect(reservationId)).thenReturn(reservation);
 
         CheckoutRequest request = new CheckoutRequest(reservationId, PaymentMethod.CREDIT_CARD);
         assertThrows(EntityNotFoundException.class, () -> paymentService.checkout(otherPatientId, request));
@@ -156,11 +219,11 @@ class PaymentServiceImplTest {
         p.setAmount(BigDecimal.valueOf(200));
         p.setPaymentStatus(PaymentStatus.COMPLETED);
 
-        org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(0, 10);
+        Pageable pageable = PageRequest.of(0, 10);
         when(paymentRepository.findByPatientIdOrderByCreatedAtDesc(patientId, pageable))
-                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(p)));
+                .thenReturn(new PageImpl<>(List.of(p), pageable, 1));
 
-        org.springframework.data.domain.Page<PaymentResponse> list = paymentService.getMyPayments(patientId, pageable);
+        Page<PaymentResponse> list = paymentService.getMyPayments(patientId, pageable);
         assertEquals(1, list.getContent().size());
         assertEquals(BigDecimal.valueOf(200), list.getContent().get(0).amount());
     }

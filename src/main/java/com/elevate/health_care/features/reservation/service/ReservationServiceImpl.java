@@ -1,17 +1,19 @@
 package com.elevate.health_care.features.reservation.service;
 
 import com.elevate.health_care.common.exception.EntityNotFoundException;
-import com.elevate.health_care.features.admin.entity.ClinicAdminProfile;
-import com.elevate.health_care.features.admin.repository.ClinicAdminProfileRepository;
-import com.elevate.health_care.features.auth.enitity.AppUser;
-import com.elevate.health_care.features.auth.repository.AuthRepository;
-import com.elevate.health_care.features.clinic.entity.Clinic;
-import com.elevate.health_care.features.clinic.repository.ClinicRepository;
-import com.elevate.health_care.features.doctor.entity.DoctorProfile;
-import com.elevate.health_care.features.doctor.repository.DoctorProfileRepository;
-import com.elevate.health_care.features.patient.entity.Dependent;
-import com.elevate.health_care.features.patient.entity.PatientProfile;
-import com.elevate.health_care.features.patient.repository.PatientProfileRepository;
+import com.elevate.health_care.common.exception.SlotAlreadyBookedException;
+import com.elevate.health_care.features.admin.dto.UserSummaryResponse;
+import com.elevate.health_care.features.admin.service.ClinicAdminProfileService;
+import com.elevate.health_care.features.auth.service.UserDirectoryService;
+import com.elevate.health_care.features.clinic.dto.ClinicResponse;
+import com.elevate.health_care.features.clinic.service.ClinicService;
+import com.elevate.health_care.features.doctor.dto.DoctorProfileResponse;
+import com.elevate.health_care.features.doctor.service.DoctorProfileService;
+import com.elevate.health_care.features.notification.entity.NotificationType;
+import com.elevate.health_care.features.notification.event.AppointmentDomainEvent;
+import com.elevate.health_care.features.patient.dto.DependentResponse;
+import com.elevate.health_care.features.patient.dto.PatientProfileResponse;
+import com.elevate.health_care.features.patient.service.PatientProfileService;
 import com.elevate.health_care.features.reservation.dto.CancelReservationRequest;
 import com.elevate.health_care.features.reservation.dto.CreateReservationRequest;
 import com.elevate.health_care.features.reservation.dto.ReservationResponse;
@@ -22,10 +24,19 @@ import com.elevate.health_care.features.reservation.mapper.ReservationMapper;
 import com.elevate.health_care.features.reservation.repository.ReservationRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,12 +51,12 @@ public class ReservationServiceImpl implements ReservationService {
 
     private final ReservationRepository reservationRepository;
     private final ReservationMapper reservationMapper;
-    private final DoctorProfileRepository doctorProfileRepository;
-    private final PatientProfileRepository patientProfileRepository;
-    private final ClinicRepository clinicRepository;
-    private final ClinicAdminProfileRepository clinicAdminProfileRepository;
-    private final AuthRepository authRepository;
-    private final org.springframework.context.ApplicationEventPublisher eventPublisher;
+    private final DoctorProfileService doctorProfileService;
+    private final PatientProfileService patientProfileService;
+    private final ClinicService clinicService;
+    private final ClinicAdminProfileService clinicAdminProfileService;
+    private final UserDirectoryService userDirectoryService;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Override
     @Transactional
@@ -58,17 +69,12 @@ public class ReservationServiceImpl implements ReservationService {
         }
 
         // 1. Validate Doctor
-        DoctorProfile doctor = doctorProfileRepository.findById(request.doctorId())
-                .orElseThrow(EntityNotFoundException::new);
-
-        BigDecimal price = doctor.getPricePerVisit() != null ? doctor.getPricePerVisit() : BigDecimal.ZERO;
+        DoctorProfileResponse doctor = doctorProfileService.getDoctorProfileById(request.doctorId());
+        BigDecimal price = doctor.pricePerVisit() != null ? doctor.pricePerVisit() : BigDecimal.ZERO;
 
         // 2. Validate Dependent (if applicable)
         if (request.dependentId() != null) {
-            PatientProfile patient = patientProfileRepository.findById(patientId)
-                    .orElseThrow(EntityNotFoundException::new);
-            boolean belongsToPatient = patient.getDependents() != null && patient.getDependents().stream()
-                    .anyMatch(d -> d.getId().equals(request.dependentId()));
+            boolean belongsToPatient = patientProfileService.isDependentOwnedByPatient(patientId, request.dependentId());
             if (!belongsToPatient) {
                 throw new EntityNotFoundException();
             }
@@ -82,30 +88,30 @@ public class ReservationServiceImpl implements ReservationService {
                 ACTIVE_STATUSES
         );
         if (isSlotTaken) {
-            throw new com.elevate.health_care.common.exception.SlotAlreadyBookedException();
+            throw new SlotAlreadyBookedException();
         }
 
-        // 4. Create and persist reservation (DB partial unique index enforces strict concurrency atomicity)
+        // 4. Create and persist reservation
         Reservation reservation = reservationMapper.toEntity(request);
         reservation.setPatientId(patientId);
-        reservation.setPrice(price);
         reservation.setStatus(ReservationStatus.PENDING_CONFIRMATION);
+        reservation.setPrice(price);
 
         Reservation saved;
         try {
             saved = reservationRepository.saveAndFlush(reservation);
         } catch (org.springframework.dao.DataIntegrityViolationException ex) {
-            throw new com.elevate.health_care.common.exception.SlotAlreadyBookedException();
+            throw new SlotAlreadyBookedException();
         }
 
-        // Publish booking event
-        eventPublisher.publishEvent(new com.elevate.health_care.features.notification.event.AppointmentDomainEvent(
+        // 5. Publish domain event
+        eventPublisher.publishEvent(new AppointmentDomainEvent(
                 saved.getId(),
                 saved.getPatientId(),
                 saved.getDoctorId(),
                 saved.getClinicId(),
-                com.elevate.health_care.features.notification.entity.NotificationType.APPOINTMENT_BOOKED,
-                saved.getAppointmentDate() + " at " + saved.getStartTime()
+                NotificationType.APPOINTMENT_BOOKED,
+                "New appointment booked for " + saved.getAppointmentDate() + " at " + saved.getStartTime()
         ));
 
         return buildResponse(saved);
@@ -117,17 +123,20 @@ public class ReservationServiceImpl implements ReservationService {
         Reservation reservation = reservationRepository.findById(reservationId)
                 .orElseThrow(EntityNotFoundException::new);
 
-        // Security check: caller must be patient, doctor, or clinic admin assigned to clinic
         boolean isPatient = reservation.getPatientId().equals(currentUserId);
         boolean isDoctor = reservation.getDoctorId().equals(currentUserId);
+
         boolean isClinicAdmin = false;
         if (reservation.getClinicId() != null) {
-            ClinicAdminProfile admin = clinicAdminProfileRepository.findById(currentUserId).orElse(null);
-            isClinicAdmin = (admin != null && reservation.getClinicId().equals(admin.getClinicId()));
+            try {
+                UUID adminClinicId = clinicAdminProfileService.getClinicId(currentUserId);
+                isClinicAdmin = reservation.getClinicId().equals(adminClinicId);
+            } catch (Exception ignored) {
+            }
         }
 
         if (!isPatient && !isDoctor && !isClinicAdmin) {
-            throw new EntityNotFoundException();
+            throw new org.springframework.security.access.AccessDeniedException("Not authorized to view this reservation");
         }
 
         return buildResponse(reservation);
@@ -135,20 +144,19 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     @Transactional(readOnly = true)
-    public org.springframework.data.domain.Page<ReservationResponse> listPatientReservations(
-            UUID patientId, ReservationStatus status, org.springframework.data.domain.Pageable pageable) {
-        org.springframework.data.domain.Page<Reservation> page = (status != null)
+    public Page<ReservationResponse> listPatientReservations(UUID patientId, ReservationStatus status, Pageable pageable) {
+        Page<Reservation> page = (status != null)
                 ? reservationRepository.findByPatientIdAndStatusOrderByAppointmentDateDescStartTimeDesc(patientId, status, pageable)
                 : reservationRepository.findByPatientIdOrderByAppointmentDateDescStartTimeDesc(patientId, pageable);
 
-        return page.map(this::buildResponse);
+        return buildBatchResponses(page);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public org.springframework.data.domain.Page<ReservationResponse> listDoctorReservations(
-            UUID doctorId, LocalDate date, ReservationStatus status, org.springframework.data.domain.Pageable pageable) {
-        org.springframework.data.domain.Page<Reservation> page;
+    public Page<ReservationResponse> listDoctorReservations(
+            UUID doctorId, LocalDate date, ReservationStatus status, Pageable pageable) {
+        Page<Reservation> page;
         if (date != null && status != null) {
             page = reservationRepository.findByDoctorIdAndAppointmentDateAndStatusOrderByStartTimeAsc(doctorId, date, status, pageable);
         } else if (date != null) {
@@ -159,22 +167,19 @@ public class ReservationServiceImpl implements ReservationService {
             page = reservationRepository.findByDoctorIdOrderByAppointmentDateDescStartTimeDesc(doctorId, pageable);
         }
 
-        return page.map(this::buildResponse);
+        return buildBatchResponses(page);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public org.springframework.data.domain.Page<ReservationResponse> listClinicReservations(
-            UUID clinicAdminId, LocalDate date, ReservationStatus status, org.springframework.data.domain.Pageable pageable) {
-        ClinicAdminProfile admin = clinicAdminProfileRepository.findById(clinicAdminId)
-                .orElseThrow(EntityNotFoundException::new);
-
-        if (admin.getClinicId() == null) {
-            return org.springframework.data.domain.Page.empty(pageable);
+    public Page<ReservationResponse> listClinicReservations(
+            UUID clinicAdminId, LocalDate date, ReservationStatus status, Pageable pageable) {
+        UUID clinicId = clinicAdminProfileService.getClinicId(clinicAdminId);
+        if (clinicId == null) {
+            return Page.empty(pageable);
         }
 
-        UUID clinicId = admin.getClinicId();
-        org.springframework.data.domain.Page<Reservation> page;
+        Page<Reservation> page;
         if (date != null && status != null) {
             page = reservationRepository.findByClinicIdAndAppointmentDateAndStatusOrderByStartTimeAsc(clinicId, date, status, pageable);
         } else if (date != null) {
@@ -185,7 +190,7 @@ public class ReservationServiceImpl implements ReservationService {
             page = reservationRepository.findByClinicIdOrderByAppointmentDateDescStartTimeDesc(clinicId, pageable);
         }
 
-        return page.map(this::buildResponse);
+        return buildBatchResponses(page);
     }
 
     @Override
@@ -204,13 +209,12 @@ public class ReservationServiceImpl implements ReservationService {
 
         Reservation updated = reservationRepository.save(reservation);
 
-        // Publish cancel event
-        eventPublisher.publishEvent(new com.elevate.health_care.features.notification.event.AppointmentDomainEvent(
+        eventPublisher.publishEvent(new AppointmentDomainEvent(
                 updated.getId(),
                 updated.getPatientId(),
                 updated.getDoctorId(),
                 updated.getClinicId(),
-                com.elevate.health_care.features.notification.entity.NotificationType.APPOINTMENT_CANCELLED,
+                NotificationType.APPOINTMENT_CANCELLED,
                 request != null ? request.reason() : "Cancelled by user"
         ));
 
@@ -224,22 +228,16 @@ public class ReservationServiceImpl implements ReservationService {
                 .orElseThrow(EntityNotFoundException::new);
 
         reservation.setStatus(request.status());
-        if (request.status() == ReservationStatus.CANCELLED) {
-            reservation.setCancellationReason(request.reason());
-            reservation.setCancelledBy(doctorOrAdminId.toString());
-        }
-
         Reservation updated = reservationRepository.save(reservation);
 
-        // Map status to notification event
-        com.elevate.health_care.features.notification.entity.NotificationType eventType = switch (request.status()) {
-            case CONFIRMED -> com.elevate.health_care.features.notification.entity.NotificationType.APPOINTMENT_CONFIRMED;
-            case CANCELLED -> com.elevate.health_care.features.notification.entity.NotificationType.APPOINTMENT_CANCELLED;
-            case COMPLETED -> com.elevate.health_care.features.notification.entity.NotificationType.APPOINTMENT_COMPLETED;
-            default -> com.elevate.health_care.features.notification.entity.NotificationType.GENERAL;
+        NotificationType eventType = switch (request.status()) {
+            case CONFIRMED -> NotificationType.APPOINTMENT_CONFIRMED;
+            case COMPLETED -> NotificationType.APPOINTMENT_COMPLETED;
+            case CANCELLED -> NotificationType.APPOINTMENT_CANCELLED;
+            default -> NotificationType.APPOINTMENT_BOOKED;
         };
 
-        eventPublisher.publishEvent(new com.elevate.health_care.features.notification.event.AppointmentDomainEvent(
+        eventPublisher.publishEvent(new AppointmentDomainEvent(
                 updated.getId(),
                 updated.getPatientId(),
                 updated.getDoctorId(),
@@ -251,29 +249,77 @@ public class ReservationServiceImpl implements ReservationService {
         return buildResponse(updated);
     }
 
-    private ReservationResponse buildResponse(Reservation r) {
-        AppUser patientUser = authRepository.findById(r.getPatientId()).orElse(null);
-        String patientName = (patientUser != null) ? patientUser.getName() : null;
-        String patientPhone = (patientUser != null) ? patientUser.getPhone() : null;
+    @Override
+    @Transactional(readOnly = true)
+    public ReservationResponse getReservationDirect(UUID reservationId) {
+        Reservation reservation = reservationRepository.findById(reservationId)
+                .orElseThrow(EntityNotFoundException::new);
+        return buildResponse(reservation);
+    }
 
-        AppUser doctorUser = authRepository.findById(r.getDoctorId()).orElse(null);
-        String doctorName = (doctorUser != null) ? doctorUser.getName() : null;
+    @Override
+    @Transactional
+    public void updateReservationStatusDirect(UUID reservationId, ReservationStatus newStatus) {
+        Reservation reservation = reservationRepository.findById(reservationId)
+                .orElseThrow(EntityNotFoundException::new);
+        reservation.setStatus(newStatus);
+        reservationRepository.save(reservation);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public long countReservations() {
+        return reservationRepository.count();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public long countReservationsByStatus(ReservationStatus status) {
+        return reservationRepository.countByStatus(status);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public BigDecimal sumCompletedRevenue() {
+        BigDecimal sum = reservationRepository.sumPriceByStatus(ReservationStatus.COMPLETED);
+        return sum != null ? sum : BigDecimal.ZERO;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<LocalTime> findActiveSlotStartTimes(UUID doctorId, LocalDate date) {
+        return reservationRepository.findActiveSlotTimesByDoctorAndDate(doctorId, date, ACTIVE_STATUSES);
+    }
+
+    private ReservationResponse buildResponse(Reservation r) {
+        UserSummaryResponse patientUser = userDirectoryService.getUserSummary(r.getPatientId()).orElse(null);
+        String patientName = (patientUser != null) ? patientUser.name() : null;
+        String patientPhone = (patientUser != null) ? patientUser.phone() : null;
+
+        UserSummaryResponse doctorUser = userDirectoryService.getUserSummary(r.getDoctorId()).orElse(null);
+        String doctorName = (doctorUser != null) ? doctorUser.name() : null;
 
         String clinicName = null;
         if (r.getClinicId() != null) {
-            Clinic clinic = clinicRepository.findById(r.getClinicId()).orElse(null);
-            clinicName = (clinic != null) ? clinic.getName() : null;
+            try {
+                ClinicResponse clinic = clinicService.getClinicById(r.getClinicId());
+                clinicName = (clinic != null) ? clinic.name() : null;
+            } catch (Exception ignored) {
+            }
         }
 
         String dependentName = null;
         if (r.getDependentId() != null) {
-            PatientProfile patient = patientProfileRepository.findById(r.getPatientId()).orElse(null);
-            if (patient != null && patient.getDependents() != null) {
-                dependentName = patient.getDependents().stream()
-                        .filter(d -> d.getId().equals(r.getDependentId()))
-                        .map(Dependent::getName)
-                        .findFirst()
-                        .orElse(null);
+            try {
+                PatientProfileResponse patient = patientProfileService.getPatientProfileById(r.getPatientId());
+                if (patient != null && patient.dependents() != null) {
+                    dependentName = patient.dependents().stream()
+                            .filter(d -> d.id().equals(r.getDependentId()))
+                            .map(DependentResponse::name)
+                            .findFirst()
+                            .orElse(null);
+                }
+            } catch (Exception ignored) {
             }
         }
 
@@ -300,5 +346,85 @@ public class ReservationServiceImpl implements ReservationService {
                 r.getCreatedAt(),
                 r.getUpdatedAt()
         );
+    }
+
+    private Page<ReservationResponse> buildBatchResponses(Page<Reservation> page) {
+        List<Reservation> reservations = page.getContent();
+        if (reservations.isEmpty()) {
+            return new PageImpl<>(List.of(), page.getPageable(), page.getTotalElements());
+        }
+
+        Set<UUID> userIds = new HashSet<>();
+        Set<UUID> clinicIds = new HashSet<>();
+        Set<UUID> patientIds = new HashSet<>();
+
+        for (Reservation r : reservations) {
+            if (r.getPatientId() != null) {
+                userIds.add(r.getPatientId());
+                patientIds.add(r.getPatientId());
+            }
+            if (r.getDoctorId() != null) {
+                userIds.add(r.getDoctorId());
+            }
+            if (r.getClinicId() != null) {
+                clinicIds.add(r.getClinicId());
+            }
+        }
+
+        Map<UUID, UserSummaryResponse> userMap = userDirectoryService.getUserSummaries(userIds);
+        Map<UUID, ClinicResponse> clinicMap = clinicService.getClinicsByIds(clinicIds);
+        Map<UUID, PatientProfileResponse> patientMap = patientProfileService.getPatientProfilesByIds(patientIds);
+
+        List<ReservationResponse> content = reservations.stream()
+                .map(r -> {
+                    UserSummaryResponse patient = userMap.get(r.getPatientId());
+                    String patientName = (patient != null) ? patient.name() : null;
+                    String patientPhone = (patient != null) ? patient.phone() : null;
+
+                    UserSummaryResponse doctor = userMap.get(r.getDoctorId());
+                    String doctorName = (doctor != null) ? doctor.name() : null;
+
+                    ClinicResponse clinic = clinicMap.get(r.getClinicId());
+                    String clinicName = (clinic != null) ? clinic.name() : null;
+
+                    String dependentName = null;
+                    if (r.getDependentId() != null) {
+                        PatientProfileResponse patientProfile = patientMap.get(r.getPatientId());
+                        if (patientProfile != null && patientProfile.dependents() != null) {
+                            dependentName = patientProfile.dependents().stream()
+                                    .filter(d -> d.id().equals(r.getDependentId()))
+                                    .map(DependentResponse::name)
+                                    .findFirst()
+                                    .orElse(null);
+                        }
+                    }
+
+                    return new ReservationResponse(
+                            r.getId(),
+                            r.getPatientId(),
+                            patientName,
+                            patientPhone,
+                            r.getDependentId(),
+                            dependentName,
+                            r.getDoctorId(),
+                            doctorName,
+                            r.getClinicId(),
+                            clinicName,
+                            r.getReservationType(),
+                            r.getStatus(),
+                            r.getAppointmentDate(),
+                            r.getStartTime(),
+                            r.getEndTime(),
+                            r.getPrice(),
+                            r.getNotes(),
+                            r.getCancellationReason(),
+                            r.getCancelledBy(),
+                            r.getCreatedAt(),
+                            r.getUpdatedAt()
+                    );
+                })
+                .toList();
+
+        return new PageImpl<>(content, page.getPageable(), page.getTotalElements());
     }
 }

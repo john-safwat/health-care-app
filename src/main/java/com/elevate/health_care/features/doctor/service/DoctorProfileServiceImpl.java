@@ -72,4 +72,78 @@ public class DoctorProfileServiceImpl implements DoctorProfileService {
     private DoctorProfile findProfile(UUID doctorId) {
         return doctorProfileRepository.findById(doctorId).orElseThrow(EntityNotFoundException::new);
     }
+
+    @Override
+    @Transactional
+    public void createProfile(com.elevate.health_care.features.auth.enitity.AppUser user, com.elevate.health_care.features.auth.dto.RegisterDoctorRequest request) {
+        DoctorProfile profile = new DoctorProfile();
+        profile.setUser(user);
+        profile.setBio(request.bio());
+        profile.setSpecialties(request.specialties());
+        profile.setPricePerVisit(request.pricePerVisit());
+        List<Credential> credentials = request.credentials().stream()
+                .map(input -> {
+                    Credential credential = new Credential();
+                    credential.setTitle(input.title());
+                    credential.setIssuer(input.issuer());
+                    credential.setYear(input.year());
+                    credential.setDoctor(profile);
+                    return credential;
+                })
+                .toList();
+        profile.setCredentials(credentials);
+        doctorProfileRepository.save(profile);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public DoctorProfileResponse getDoctorProfileById(UUID doctorId) {
+        return mapper.toResponse(findProfile(doctorId));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public java.util.Map<UUID, DoctorProfileResponse> getDoctorProfilesByIds(java.util.Collection<UUID> doctorIds) {
+        if (doctorIds == null || doctorIds.isEmpty()) {
+            return java.util.Map.of();
+        }
+        return doctorProfileRepository.findAllById(doctorIds).stream()
+                .map(mapper::toResponse)
+                .collect(java.util.stream.Collectors.toMap(DoctorProfileResponse::id, d -> d));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public long countDoctors() {
+        return doctorProfileRepository.count();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public org.springframework.data.domain.Page<com.elevate.health_care.features.availability.dto.DoctorSearchResult> searchDoctors(
+            com.elevate.health_care.features.availability.dto.DoctorSearchCriteria criteria,
+            org.springframework.data.domain.Pageable pageable) {
+        org.springframework.data.jpa.domain.Specification<DoctorProfile> spec =
+                com.elevate.health_care.features.availability.specification.DoctorSearchSpecification.withCriteria(criteria);
+
+        org.springframework.data.domain.Page<DoctorProfile> page = doctorProfileRepository.findAll(spec, pageable);
+
+        return page.map(doctor -> {
+            String name = (doctor.getUser() != null) ? doctor.getUser().getName() : "";
+            String email = (doctor.getUser() != null) ? doctor.getUser().getEmail() : "";
+            String phone = (doctor.getUser() != null) ? doctor.getUser().getPhone() : "";
+            List<String> specs = doctor.getSpecialties() != null ? doctor.getSpecialties() : List.of();
+
+            return new com.elevate.health_care.features.availability.dto.DoctorSearchResult(
+                    doctor.getId(),
+                    name,
+                    email,
+                    phone,
+                    doctor.getBio(),
+                    specs,
+                    doctor.getPricePerVisit(),
+                    List.of()
+            );
+        });
+    }
 }

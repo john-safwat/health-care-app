@@ -15,4 +15,6 @@ public interface AdminProfileService {
     AdminProfileResponse getMyProfile(UUID adminId);
 
     AdminProfileResponse updateMyProfile(UUID adminId, AdminProfileUpdateRequest request);
+
+    void createProfile(com.elevate.health_care.features.auth.enitity.AppUser user, com.elevate.health_care.features.auth.dto.RegisterAdminRequest request);
 }

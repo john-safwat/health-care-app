@@ -7,11 +7,12 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
 import com.elevate.health_care.common.exception.EntityNotFoundException;
-import com.elevate.health_care.features.auth.enitity.AppUser;
-import com.elevate.health_care.features.auth.repository.AuthRepository;
-import com.elevate.health_care.features.reservation.entity.Reservation;
+import com.elevate.health_care.features.admin.dto.UserSummaryResponse;
+import com.elevate.health_care.features.auth.service.UserDirectoryService;
+import com.elevate.health_care.features.reservation.dto.ReservationResponse;
+import com.elevate.health_care.features.reservation.entity.ReservationStatus;
 import com.elevate.health_care.features.reservation.entity.ReservationType;
-import com.elevate.health_care.features.reservation.repository.ReservationRepository;
+import com.elevate.health_care.features.reservation.service.ReservationService;
 import com.elevate.health_care.features.telemedicine.dto.SendMessageRequest;
 import com.elevate.health_care.features.telemedicine.dto.TelemedicineMessageResponse;
 import com.elevate.health_care.features.telemedicine.dto.TelemedicineSessionResponse;
@@ -21,6 +22,10 @@ import com.elevate.health_care.features.telemedicine.entity.TelemedicineSession;
 import com.elevate.health_care.features.telemedicine.mapper.TelemedicineMapper;
 import com.elevate.health_care.features.telemedicine.repository.TelemedicineMessageRepository;
 import com.elevate.health_care.features.telemedicine.repository.TelemedicineSessionRepository;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -30,6 +35,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mapstruct.factory.Mappers;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 
 @ExtendWith(MockitoExtension.class)
 class TelemedicineServiceImplTest {
@@ -39,9 +48,9 @@ class TelemedicineServiceImplTest {
     @Mock
     private TelemedicineMessageRepository messageRepository;
     @Mock
-    private ReservationRepository reservationRepository;
+    private ReservationService reservationService;
     @Mock
-    private AuthRepository authRepository;
+    private UserDirectoryService userDirectoryService;
 
     private TelemedicineMapper mapper;
     private TelemedicineServiceImpl telemedicineService;
@@ -52,8 +61,8 @@ class TelemedicineServiceImplTest {
         telemedicineService = new TelemedicineServiceImpl(
                 sessionRepository,
                 messageRepository,
-                reservationRepository,
-                authRepository,
+                reservationService,
+                userDirectoryService,
                 mapper
         );
     }
@@ -64,13 +73,15 @@ class TelemedicineServiceImplTest {
         UUID doctorId = UUID.randomUUID();
         UUID reservationId = UUID.randomUUID();
 
-        Reservation reservation = new Reservation();
-        reservation.setId(reservationId);
-        reservation.setPatientId(patientId);
-        reservation.setDoctorId(doctorId);
-        reservation.setReservationType(ReservationType.TELEMEDICINE);
+        ReservationResponse reservation = new ReservationResponse(
+                reservationId, patientId, "Patient", "+201000000000",
+                null, null, doctorId, "Doctor", null, null,
+                ReservationType.TELEMEDICINE, ReservationStatus.CONFIRMED,
+                LocalDate.now(), LocalTime.of(10, 0), LocalTime.of(10, 30),
+                BigDecimal.valueOf(300), null, null, null, Instant.now(), Instant.now()
+        );
 
-        when(reservationRepository.findById(reservationId)).thenReturn(Optional.of(reservation));
+        when(reservationService.getReservationDirect(reservationId)).thenReturn(reservation);
         when(sessionRepository.findByReservationId(reservationId)).thenReturn(Optional.empty());
         when(sessionRepository.save(any(TelemedicineSession.class))).thenAnswer(i -> {
             TelemedicineSession s = i.getArgument(0);
@@ -92,13 +103,15 @@ class TelemedicineServiceImplTest {
         UUID patientId = UUID.randomUUID();
         UUID reservationId = UUID.randomUUID();
 
-        Reservation reservation = new Reservation();
-        reservation.setId(reservationId);
-        reservation.setPatientId(patientId);
-        reservation.setDoctorId(UUID.randomUUID());
-        reservation.setReservationType(ReservationType.IN_PERSON);
+        ReservationResponse reservation = new ReservationResponse(
+                reservationId, patientId, "Patient", "+201000000000",
+                null, null, UUID.randomUUID(), "Doctor", null, null,
+                ReservationType.IN_PERSON, ReservationStatus.CONFIRMED,
+                LocalDate.now(), LocalTime.of(10, 0), LocalTime.of(10, 30),
+                BigDecimal.valueOf(300), null, null, null, Instant.now(), Instant.now()
+        );
 
-        when(reservationRepository.findById(reservationId)).thenReturn(Optional.of(reservation));
+        when(reservationService.getReservationDirect(reservationId)).thenReturn(reservation);
 
         assertThrows(IllegalStateException.class, () -> telemedicineService.getOrInitSession(patientId, reservationId));
     }
@@ -109,13 +122,15 @@ class TelemedicineServiceImplTest {
         UUID foreignUserId = UUID.randomUUID();
         UUID reservationId = UUID.randomUUID();
 
-        Reservation reservation = new Reservation();
-        reservation.setId(reservationId);
-        reservation.setPatientId(patientId);
-        reservation.setDoctorId(UUID.randomUUID());
-        reservation.setReservationType(ReservationType.TELEMEDICINE);
+        ReservationResponse reservation = new ReservationResponse(
+                reservationId, patientId, "Patient", "+201000000000",
+                null, null, UUID.randomUUID(), "Doctor", null, null,
+                ReservationType.TELEMEDICINE, ReservationStatus.CONFIRMED,
+                LocalDate.now(), LocalTime.of(10, 0), LocalTime.of(10, 30),
+                BigDecimal.valueOf(300), null, null, null, Instant.now(), Instant.now()
+        );
 
-        when(reservationRepository.findById(reservationId)).thenReturn(Optional.of(reservation));
+        when(reservationService.getReservationDirect(reservationId)).thenReturn(reservation);
 
         assertThrows(EntityNotFoundException.class, () -> telemedicineService.getOrInitSession(foreignUserId, reservationId));
     }
@@ -170,12 +185,12 @@ class TelemedicineServiceImplTest {
         session.setDoctorId(UUID.randomUUID());
         session.setPatientId(senderId);
 
-        AppUser user = new AppUser();
-        user.setId(senderId);
-        user.setName("Patient John");
+        UserSummaryResponse user = new UserSummaryResponse(
+                senderId, "Patient John", "john@example.com", "+201000000000", "PATIENT", Instant.now()
+        );
 
         when(sessionRepository.findById(sessionId)).thenReturn(Optional.of(session));
-        when(authRepository.findById(senderId)).thenReturn(Optional.of(user));
+        when(userDirectoryService.getUserSummary(senderId)).thenReturn(Optional.of(user));
         when(messageRepository.save(any(TelemedicineMessage.class))).thenAnswer(i -> {
             TelemedicineMessage m = i.getArgument(0);
             m.setId(UUID.randomUUID());
@@ -206,12 +221,12 @@ class TelemedicineServiceImplTest {
         msg.setSenderId(callerId);
         msg.setContent("Test msg");
 
-        org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(0, 10);
+        Pageable pageable = PageRequest.of(0, 10);
         when(sessionRepository.findById(sessionId)).thenReturn(Optional.of(session));
         when(messageRepository.findBySessionIdOrderBySentAtAsc(sessionId, pageable))
-                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(msg)));
+                .thenReturn(new PageImpl<>(List.of(msg), pageable, 1));
 
-        org.springframework.data.domain.Page<TelemedicineMessageResponse> list =
+        Page<TelemedicineMessageResponse> list =
                 telemedicineService.listMessages(callerId, sessionId, pageable);
 
         assertEquals(1, list.getContent().size());

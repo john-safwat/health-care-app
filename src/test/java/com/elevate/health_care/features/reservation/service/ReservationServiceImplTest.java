@@ -9,14 +9,13 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 import com.elevate.health_care.common.exception.EntityNotFoundException;
-import com.elevate.health_care.features.admin.repository.ClinicAdminProfileRepository;
-import com.elevate.health_care.features.auth.repository.AuthRepository;
-import com.elevate.health_care.features.clinic.repository.ClinicRepository;
-import com.elevate.health_care.features.doctor.entity.DoctorProfile;
-import com.elevate.health_care.features.doctor.repository.DoctorProfileRepository;
-import com.elevate.health_care.features.patient.entity.Dependent;
-import com.elevate.health_care.features.patient.entity.PatientProfile;
-import com.elevate.health_care.features.patient.repository.PatientProfileRepository;
+import com.elevate.health_care.common.exception.SlotAlreadyBookedException;
+import com.elevate.health_care.features.admin.service.ClinicAdminProfileService;
+import com.elevate.health_care.features.auth.service.UserDirectoryService;
+import com.elevate.health_care.features.clinic.service.ClinicService;
+import com.elevate.health_care.features.doctor.dto.DoctorProfileResponse;
+import com.elevate.health_care.features.doctor.service.DoctorProfileService;
+import com.elevate.health_care.features.patient.service.PatientProfileService;
 import com.elevate.health_care.features.reservation.dto.CancelReservationRequest;
 import com.elevate.health_care.features.reservation.dto.CreateReservationRequest;
 import com.elevate.health_care.features.reservation.dto.ReservationResponse;
@@ -27,6 +26,7 @@ import com.elevate.health_care.features.reservation.entity.ReservationType;
 import com.elevate.health_care.features.reservation.mapper.ReservationMapper;
 import com.elevate.health_care.features.reservation.repository.ReservationRepository;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
@@ -38,6 +38,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mapstruct.factory.Mappers;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 
 @ExtendWith(MockitoExtension.class)
 class ReservationServiceImplTest {
@@ -45,17 +47,17 @@ class ReservationServiceImplTest {
     @Mock
     private ReservationRepository reservationRepository;
     @Mock
-    private DoctorProfileRepository doctorProfileRepository;
+    private DoctorProfileService doctorProfileService;
     @Mock
-    private PatientProfileRepository patientProfileRepository;
+    private PatientProfileService patientProfileService;
     @Mock
-    private ClinicRepository clinicRepository;
+    private ClinicService clinicService;
     @Mock
-    private ClinicAdminProfileRepository clinicAdminProfileRepository;
+    private ClinicAdminProfileService clinicAdminProfileService;
     @Mock
-    private AuthRepository authRepository;
+    private UserDirectoryService userDirectoryService;
     @Mock
-    private org.springframework.context.ApplicationEventPublisher eventPublisher;
+    private ApplicationEventPublisher eventPublisher;
 
     private ReservationMapper reservationMapper;
     private ReservationServiceImpl reservationService;
@@ -66,11 +68,11 @@ class ReservationServiceImplTest {
         reservationService = new ReservationServiceImpl(
                 reservationRepository,
                 reservationMapper,
-                doctorProfileRepository,
-                patientProfileRepository,
-                clinicRepository,
-                clinicAdminProfileRepository,
-                authRepository,
+                doctorProfileService,
+                patientProfileService,
+                clinicService,
+                clinicAdminProfileService,
+                userDirectoryService,
                 eventPublisher
         );
     }
@@ -81,11 +83,11 @@ class ReservationServiceImplTest {
         UUID doctorId = UUID.randomUUID();
         LocalDate futureDate = LocalDate.now().plusDays(2);
 
-        DoctorProfile doctor = new DoctorProfile();
-        doctor.setId(doctorId);
-        doctor.setPricePerVisit(BigDecimal.valueOf(350));
+        DoctorProfileResponse doctor = new DoctorProfileResponse(
+                doctorId, "Dr. Doctor", "doc@example.com", "+201000000000", "Bio", List.of("CARDIOLOGY"), BigDecimal.valueOf(350), List.of()
+        );
 
-        when(doctorProfileRepository.findById(doctorId)).thenReturn(Optional.of(doctor));
+        when(doctorProfileService.getDoctorProfileById(doctorId)).thenReturn(doctor);
         when(reservationRepository.existsByDoctorIdAndAppointmentDateAndStartTimeAndStatusIn(
                 eq(doctorId), eq(futureDate), eq(LocalTime.of(10, 0)), anyCollection()))
                 .thenReturn(false);
@@ -142,11 +144,11 @@ class ReservationServiceImplTest {
         UUID doctorId = UUID.randomUUID();
         LocalDate futureDate = LocalDate.now().plusDays(2);
 
-        DoctorProfile doctor = new DoctorProfile();
-        doctor.setId(doctorId);
-        doctor.setPricePerVisit(BigDecimal.valueOf(350));
+        DoctorProfileResponse doctor = new DoctorProfileResponse(
+                doctorId, "Dr. Doctor", "doc@example.com", "+201000000000", "Bio", List.of("CARDIOLOGY"), BigDecimal.valueOf(350), List.of()
+        );
 
-        when(doctorProfileRepository.findById(doctorId)).thenReturn(Optional.of(doctor));
+        when(doctorProfileService.getDoctorProfileById(doctorId)).thenReturn(doctor);
         when(reservationRepository.existsByDoctorIdAndAppointmentDateAndStartTimeAndStatusIn(
                 eq(doctorId), eq(futureDate), eq(LocalTime.of(10, 0)), anyCollection()))
                 .thenReturn(true);
@@ -162,7 +164,7 @@ class ReservationServiceImplTest {
                 "Slot clash"
         );
 
-        assertThrows(com.elevate.health_care.common.exception.SlotAlreadyBookedException.class,
+        assertThrows(SlotAlreadyBookedException.class,
                 () -> reservationService.bookReservation(patientId, request));
     }
 
@@ -172,16 +174,16 @@ class ReservationServiceImplTest {
         UUID doctorId = UUID.randomUUID();
         LocalDate futureDate = LocalDate.now().plusDays(2);
 
-        DoctorProfile doctor = new DoctorProfile();
-        doctor.setId(doctorId);
-        doctor.setPricePerVisit(BigDecimal.valueOf(350));
+        DoctorProfileResponse doctor = new DoctorProfileResponse(
+                doctorId, "Dr. Doctor", "doc@example.com", "+201000000000", "Bio", List.of("CARDIOLOGY"), BigDecimal.valueOf(350), List.of()
+        );
 
-        when(doctorProfileRepository.findById(doctorId)).thenReturn(Optional.of(doctor));
+        when(doctorProfileService.getDoctorProfileById(doctorId)).thenReturn(doctor);
         when(reservationRepository.existsByDoctorIdAndAppointmentDateAndStartTimeAndStatusIn(
                 eq(doctorId), eq(futureDate), eq(LocalTime.of(10, 0)), anyCollection()))
                 .thenReturn(false);
         when(reservationRepository.saveAndFlush(any(Reservation.class)))
-                .thenThrow(new org.springframework.dao.DataIntegrityViolationException("Duplicate slot"));
+                .thenThrow(new DataIntegrityViolationException("Duplicate slot"));
 
         CreateReservationRequest request = new CreateReservationRequest(
                 doctorId,
@@ -194,7 +196,7 @@ class ReservationServiceImplTest {
                 "Concurrent race"
         );
 
-        assertThrows(com.elevate.health_care.common.exception.SlotAlreadyBookedException.class,
+        assertThrows(SlotAlreadyBookedException.class,
                 () -> reservationService.bookReservation(patientId, request));
     }
 
@@ -205,16 +207,12 @@ class ReservationServiceImplTest {
         UUID foreignDependentId = UUID.randomUUID();
         LocalDate futureDate = LocalDate.now().plusDays(2);
 
-        DoctorProfile doctor = new DoctorProfile();
-        doctor.setId(doctorId);
-        doctor.setPricePerVisit(BigDecimal.valueOf(350));
+        DoctorProfileResponse doctor = new DoctorProfileResponse(
+                doctorId, "Dr. Doctor", "doc@example.com", "+201000000000", "Bio", List.of("CARDIOLOGY"), BigDecimal.valueOf(350), List.of()
+        );
 
-        PatientProfile patient = new PatientProfile();
-        patient.setId(patientId);
-        patient.setDependents(List.of());
-
-        when(doctorProfileRepository.findById(doctorId)).thenReturn(Optional.of(doctor));
-        when(patientProfileRepository.findById(patientId)).thenReturn(Optional.of(patient));
+        when(doctorProfileService.getDoctorProfileById(doctorId)).thenReturn(doctor);
+        when(patientProfileService.isDependentOwnedByPatient(patientId, foreignDependentId)).thenReturn(false);
 
         CreateReservationRequest request = new CreateReservationRequest(
                 doctorId,

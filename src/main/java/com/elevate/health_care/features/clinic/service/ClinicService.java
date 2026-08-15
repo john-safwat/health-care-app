@@ -24,4 +24,20 @@ public interface ClinicService {
     List<DoctorAffiliationResponse> listAffiliatedDoctors(UUID clinicId);
 
     List<DoctorAffiliationResponse> listDoctorAffiliations(UUID doctorId);
+
+    java.util.Map<UUID, ClinicResponse> getClinicsByIds(java.util.Collection<UUID> clinicIds);
+
+    long countClinics();
+
+    long countPendingClinics();
+
+    org.springframework.data.domain.Page<ClinicResponse> listClinics(com.elevate.health_care.features.clinic.entity.ApprovalStatus status, org.springframework.data.domain.Pageable pageable);
+
+    ClinicResponse approveClinic(UUID clinicId);
+
+    ClinicResponse rejectClinic(UUID clinicId, String reason);
+
+    org.springframework.data.domain.Page<com.elevate.health_care.features.availability.dto.ClinicSearchResult> searchClinics(
+            com.elevate.health_care.features.availability.dto.ClinicSearchCriteria criteria,
+            org.springframework.data.domain.Pageable pageable);
 }
