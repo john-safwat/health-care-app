@@ -32,12 +32,14 @@ public class DoctorProfileServiceImpl implements DoctorProfileService {
 
     @Override
     @Transactional(readOnly = true)
+    @org.springframework.cache.annotation.Cacheable(cacheNames = com.elevate.health_care.common.config.CacheConfig.CACHE_DOCTOR_PROFILE, key = "#doctorId")
     public DoctorProfileResponse getMyProfile(UUID doctorId) {
         return mapper.toResponse(findProfile(doctorId));
     }
 
     @Override
     @Transactional
+    @org.springframework.cache.annotation.CacheEvict(cacheNames = com.elevate.health_care.common.config.CacheConfig.CACHE_DOCTOR_PROFILE, key = "#doctorId")
     public DoctorProfileResponse updateMyProfile(UUID doctorId, DoctorProfileUpdateRequest request) {
         DoctorProfile profile = findProfile(doctorId);
         mapper.applyUpdate(profile, request);
@@ -46,6 +48,7 @@ public class DoctorProfileServiceImpl implements DoctorProfileService {
 
     @Override
     @Transactional
+    @org.springframework.cache.annotation.CacheEvict(cacheNames = com.elevate.health_care.common.config.CacheConfig.CACHE_DOCTOR_PROFILE, key = "#doctorId")
     public CredentialResponse addCredential(UUID doctorId, CredentialRequest request) {
         DoctorProfile profile = findProfile(doctorId);
         Credential credential = mapper.toCredentialEntity(request);
@@ -56,6 +59,7 @@ public class DoctorProfileServiceImpl implements DoctorProfileService {
 
     @Override
     @Transactional
+    @org.springframework.cache.annotation.CacheEvict(cacheNames = com.elevate.health_care.common.config.CacheConfig.CACHE_DOCTOR_PROFILE, key = "#doctorId")
     public void removeCredential(UUID doctorId, UUID credentialId) {
         DoctorProfile profile = findProfile(doctorId);
         List<Credential> credentials = profile.getCredentials();
@@ -97,6 +101,7 @@ public class DoctorProfileServiceImpl implements DoctorProfileService {
 
     @Override
     @Transactional(readOnly = true)
+    @org.springframework.cache.annotation.Cacheable(cacheNames = com.elevate.health_care.common.config.CacheConfig.CACHE_DOCTOR_PROFILE, key = "#doctorId")
     public DoctorProfileResponse getDoctorProfileById(UUID doctorId) {
         return mapper.toResponse(findProfile(doctorId));
     }

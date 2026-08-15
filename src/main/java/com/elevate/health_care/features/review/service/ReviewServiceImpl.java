@@ -1,5 +1,6 @@
 package com.elevate.health_care.features.review.service;
 
+import com.elevate.health_care.common.config.CacheConfig;
 import com.elevate.health_care.common.exception.EntityNotFoundException;
 import com.elevate.health_care.features.admin.dto.UserSummaryResponse;
 import com.elevate.health_care.features.auth.service.UserDirectoryService;
@@ -19,6 +20,8 @@ import java.math.RoundingMode;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -36,6 +39,7 @@ public class ReviewServiceImpl implements ReviewService {
 
     @Override
     @Transactional
+    @CacheEvict(cacheNames = CacheConfig.CACHE_RATING_SUMMARY, allEntries = true)
     public ReviewResponse createReview(UUID patientId, CreateReviewRequest request) {
         ReservationResponse reservation = reservationService.getReservationDirect(request.reservationId());
 
@@ -62,6 +66,7 @@ public class ReviewServiceImpl implements ReviewService {
 
     @Override
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = CacheConfig.CACHE_RATING_SUMMARY, key = "'doc_' + #doctorId + '_' + #pageable.pageNumber + '_' + #pageable.pageSize")
     public ReviewSummaryResponse getDoctorReviews(UUID doctorId, Pageable pageable) {
         Page<Review> reviewsPage = reviewRepository.findByDoctorIdOrderByCreatedAtDesc(doctorId, pageable);
         List<Review> allReviews = reviewRepository.findByDoctorIdOrderByCreatedAtDesc(doctorId);
@@ -72,6 +77,7 @@ public class ReviewServiceImpl implements ReviewService {
 
     @Override
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = CacheConfig.CACHE_RATING_SUMMARY, key = "'clinic_' + #clinicId + '_' + #pageable.pageNumber + '_' + #pageable.pageSize")
     public ReviewSummaryResponse getClinicReviews(UUID clinicId, Pageable pageable) {
         Page<Review> reviewsPage = reviewRepository.findByClinicIdOrderByCreatedAtDesc(clinicId, pageable);
         List<Review> allReviews = reviewRepository.findByClinicIdOrderByCreatedAtDesc(clinicId);
@@ -89,6 +95,7 @@ public class ReviewServiceImpl implements ReviewService {
 
     @Override
     @Transactional
+    @CacheEvict(cacheNames = CacheConfig.CACHE_RATING_SUMMARY, allEntries = true)
     public void deleteReview(UUID patientId, UUID reviewId) {
         Review review = reviewRepository.findById(reviewId)
                 .orElseThrow(EntityNotFoundException::new);
@@ -102,6 +109,7 @@ public class ReviewServiceImpl implements ReviewService {
 
     @Override
     @Transactional
+    @CacheEvict(cacheNames = CacheConfig.CACHE_RATING_SUMMARY, allEntries = true)
     public void deleteReviewByAdmin(UUID reviewId) {
         Review review = reviewRepository.findById(reviewId)
                 .orElseThrow(EntityNotFoundException::new);

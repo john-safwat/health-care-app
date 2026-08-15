@@ -7,3 +7,8 @@ services:
       - 'POSTGRES_USER=${DATABASE_USERNAME}'
     ports:
       - '5433:5432'
+
+  redis:
+    image: 'redis:7-alpine'
+    ports:
+      - '6379:6379'

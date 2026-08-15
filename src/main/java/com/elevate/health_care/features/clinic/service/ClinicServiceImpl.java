@@ -57,6 +57,7 @@ public class ClinicServiceImpl implements ClinicService {
 
     @Override
     @Transactional(readOnly = true)
+    @org.springframework.cache.annotation.Cacheable(cacheNames = com.elevate.health_care.common.config.CacheConfig.CACHE_CLINIC_PROFILE, key = "#id")
     public ClinicResponse getClinicById(UUID id) {
         Clinic clinic = clinicRepository.findById(id)
                 .orElseThrow(EntityNotFoundException::new);
@@ -65,6 +66,7 @@ public class ClinicServiceImpl implements ClinicService {
 
     @Override
     @Transactional
+    @org.springframework.cache.annotation.CacheEvict(cacheNames = com.elevate.health_care.common.config.CacheConfig.CACHE_CLINIC_PROFILE, key = "#id")
     public ClinicResponse updateClinic(UUID id, UpdateClinicRequest request, UUID requestingClinicAdminId) {
         Clinic clinic = clinicRepository.findById(id)
                 .orElseThrow(EntityNotFoundException::new);
@@ -243,6 +245,7 @@ public class ClinicServiceImpl implements ClinicService {
 
     @Override
     @Transactional
+    @org.springframework.cache.annotation.CacheEvict(cacheNames = com.elevate.health_care.common.config.CacheConfig.CACHE_CLINIC_PROFILE, key = "#clinicId")
     public ClinicResponse approveClinic(UUID clinicId) {
         Clinic clinic = clinicRepository.findById(clinicId)
                 .orElseThrow(EntityNotFoundException::new);
@@ -252,6 +255,7 @@ public class ClinicServiceImpl implements ClinicService {
 
     @Override
     @Transactional
+    @org.springframework.cache.annotation.CacheEvict(cacheNames = com.elevate.health_care.common.config.CacheConfig.CACHE_CLINIC_PROFILE, key = "#clinicId")
     public ClinicResponse rejectClinic(UUID clinicId, String reason) {
         Clinic clinic = clinicRepository.findById(clinicId)
                 .orElseThrow(EntityNotFoundException::new);
