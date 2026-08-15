@@ -15,6 +15,7 @@ import org.mapstruct.NullValuePropertyMappingStrategy;
 @Mapper(componentModel = "spring")
 public interface SpecialtyMapper {
 
+    @Mapping(source = "active", target = "isActive")
     SpecialtyDetailResponse toDetailResponse(Specialty specialty);
 
     @Mapping(target = "id", ignore = true)
@@ -22,6 +23,7 @@ public interface SpecialtyMapper {
     @Mapping(target = "updatedAt", ignore = true)
     @Mapping(target = "createdBy", ignore = true)
     @Mapping(target = "updatedBy", ignore = true)
+    @Mapping(source = "isActive", target = "active")
     Specialty toEntity(CreateSpecialtyRequest request);
 
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
@@ -31,6 +33,7 @@ public interface SpecialtyMapper {
     @Mapping(target = "updatedAt", ignore = true)
     @Mapping(target = "createdBy", ignore = true)
     @Mapping(target = "updatedBy", ignore = true)
+    @Mapping(source = "isActive", target = "active")
     void applyUpdate(@MappingTarget Specialty specialty, UpdateSpecialtyRequest request);
 
     default SpecialtyResponse toLocalizedResponse(Specialty specialty, Locale locale) {

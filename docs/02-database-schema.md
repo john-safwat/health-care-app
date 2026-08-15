@@ -134,6 +134,36 @@ Entity: `features/specialty/entity/Specialty.java` (extends `BaseEntity`).
 | `is_active` | boolean not null | default `true` |
 | `created_at`, `created_by`, `updated_at`, `updated_by` | timestamptz / varchar | from `BaseEntity` |
 
+### `doctor_schedules` — doctor recurring weekly working hours
+Entity: `features/availability/entity/DoctorSchedule.java` (extends `BaseEntity`).
+
+| column | type | notes |
+| --- | --- | --- |
+| `id` | uuid PK | generated |
+| `doctor_id` | uuid FK → `users.id` | doctor account id |
+| `clinic_id` | uuid FK → `clinics.id` | nullable (for independent/telemedicine schedule) |
+| `day_of_week` | varchar(20) not null | `MONDAY`, `TUESDAY`, etc. |
+| `start_time` | time not null | e.g. `09:00:00` |
+| `end_time` | time not null | e.g. `17:00:00` |
+| `slot_duration_minutes` | integer not null | default `30` |
+| `is_active` | boolean not null | default `true` |
+| `created_at`, `created_by`, `updated_at`, `updated_by` | timestamptz / varchar | from `BaseEntity` |
+
+### `doctor_schedule_overrides` — doctor single-date exceptions / day-off overrides
+Entity: `features/availability/entity/DoctorScheduleOverride.java`.
+
+| column | type | notes |
+| --- | --- | --- |
+| `id` | uuid PK | generated |
+| `doctor_id` | uuid FK → `users.id` | doctor account id |
+| `clinic_id` | uuid FK → `clinics.id` | nullable |
+| `override_date` | date not null | specific exception date (e.g. `2026-08-20`) |
+| `is_unavailable` | boolean not null | `true` marks day off / vacation |
+| `custom_start_time` | time | custom working window start |
+| `custom_end_time` | time | custom working window end |
+| `reason` | varchar(255) | notes/reason |
+| `created_at`, `created_by` | timestamptz / varchar | audit |
+
 ### `refresh_tokens` — issued-refresh-token revocation store
 Entity: `features/auth/enitity/RefreshToken.java`. `@ManyToOne` (unidirectional — no back-reference collection on `AppUser`) to `users`.
 
@@ -154,4 +184,4 @@ One row is inserted every time a token pair is minted (login, any `register*`, o
 - `@MapsId` one-to-one associations default to `LAZY` (`CLAUDE.md` §5.2).
 - The `users.email` / `users.phone` unique constraints are the authority for duplicate-registration detection — `AuthServiceImpl` catches `DataIntegrityViolationException` and rethrows a typed domain exception rather than pre-checking with a SELECT (`CLAUDE.md` §10).
 - Identity equality on every entity is by database `id` only (no `@Data` on entities — `CLAUDE.md` §5.2).
-- Schema evolution is managed via Flyway migrations (`V1__baseline_existing_schema.sql`, `V2__create_clinic_tables.sql`, `V3__create_specialty_tables.sql`) with Hibernate `ddl-auto=validate`.
+- Schema evolution is managed via Flyway migrations (`V1__baseline_existing_schema.sql`, `V2__create_clinic_tables.sql`, `V3__create_specialty_tables.sql`, `V4__create_availability_tables.sql`) with Hibernate `ddl-auto=validate`.

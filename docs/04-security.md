@@ -34,11 +34,12 @@
 `features/patient/controller/PatientProfileController.java`, `features/doctor/controller/DoctorProfileController.java`, `features/admin/controller/AdminProfileController.java`, and `features/admin/controller/ClinicAdminController.java` expose self-service endpoints gated by class-level `@PreAuthorize("hasRole('PATIENT'|'DOCTOR'|'ADMIN'|'CLINIC_ADMIN')")`. Each feature package organizes its controllers under `controller/` and services under `service/`.
 
 - **Patient** exposes `GET`/`PATCH /api/v1/patients/me` and aggregate-scoped dependent management `POST`/`PATCH`/`DELETE /api/v1/patients/me/dependents/{id}`.
-- **Doctor** exposes `GET`/`PATCH /api/v1/doctors/me`, aggregate-scoped credential management `POST`/`DELETE /api/v1/doctors/me/credentials`, and clinic affiliation review `GET /api/v1/doctors/me/affiliations` and `POST /api/v1/doctors/me/affiliations/{id}/respond`.
+- **Doctor** exposes `GET`/`PATCH /api/v1/doctors/me`, aggregate-scoped credential management `POST`/`DELETE /api/v1/doctors/me/credentials`, clinic affiliation review `GET /api/v1/doctors/me/affiliations` and `POST /api/v1/doctors/me/affiliations/{id}/respond`, and recurring working hours & override schedule management `GET`/`POST`/`DELETE /api/v1/doctors/me/schedules` and `.../overrides`.
 - **Platform Admin** exposes `GET`/`PATCH /api/v1/admins/me` and clinic creation `POST /api/v1/clinics`. `AdminProfileUpdateRequest` deliberately excludes `permissionsLevel` to prevent self-escalation.
 - **Clinic Admin** exposes `GET`/`PATCH /api/v1/clinic-admins/me`, clinic profile modification `PATCH /api/v1/clinics/{id}` (authorized strictly against the caller's assigned `clinicId`), and doctor invitation/removal `POST /api/v1/clinic-admins/me/clinic/doctors/invite` and `DELETE /api/v1/clinic-admins/me/clinic/doctors/{doctorId}`.
 - **Clinic** (`features/clinic/controller/ClinicController.java`) exposes public `GET /api/v1/clinics/{id}` and `GET /api/v1/clinics/{id}/doctors` alongside `POST /api/v1/clinics` (`ADMIN`) and `PATCH /api/v1/clinics/{id}` (`CLINIC_ADMIN`).
 - **Specialty** (`features/specialty/controller/SpecialtyController.java`) exposes public `GET /api/v1/specialties` and `GET /api/v1/specialties/{id}` (localized via `Accept-Language`) alongside `POST /api/v1/specialties` (`ADMIN`) and `PATCH /api/v1/specialties/{id}` (`ADMIN`).
+- **Availability & Search** (`features/availability/controller/AvailabilityController.java` & `SearchController.java`) expose public `GET /api/v1/availability/doctors/{doctorId}`, `GET /api/v1/search/doctors`, and `GET /api/v1/search/clinics`.
 
 `common/exception/EntityNotFoundException.java` (new) is thrown by every profile/sub-resource lookup and mapped to `404` (`error.entityNotFound`) by `HealthCareExceptionHandler`.
 

@@ -1,5 +1,6 @@
 # Walkthroughs Index
 
+- [2026-08-15 — Doctor schedules, availability slots, and multi-criteria search](2026-08-15_availability-and-search.md) — introduced `features/availability/` vertical slice with `DoctorSchedule`, `DoctorScheduleOverride`, dynamic slot slicing, multi-criteria doctor and clinic search, and public search/availability endpoints.
 - [2026-08-15 — Specialty catalog & localization](2026-08-15_specialty-catalog-and-matching.md) — introduced `features/specialty/` vertical slice with `Specialty` aggregate root, `V3__create_specialty_tables.sql` migration, bilingual localization support, and public catalog endpoints.
 - [2026-08-15 — Clinic domain, doctor affiliations, and clinic admin endpoints](2026-08-15_clinic-domain-and-affiliations.md) — introduced `features/clinic/` vertical slice with `Clinic` aggregate, doctor invitation & roster lifecycle, `ClinicAdminController` & `ClinicAdminProfileService`, and public clinic retrieval.
 - [2026-08-15 — Flyway schema baseline & Hibernate validation](2026-08-15_flyway-schema-baseline.md) — introduced `flyway-core` and `flyway-database-postgresql` as authoritative migration manager; created `V1__baseline_existing_schema.sql` covering all 11 existing tables; enabled `spring.jpa.hibernate.ddl-auto=validate` across `dev`/`prod`.

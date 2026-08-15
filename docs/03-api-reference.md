@@ -156,6 +156,42 @@ SpecialtyResponse(id, code, name, description, iconUrl, isActive)
 SpecialtyDetailResponse(id, code, nameEn, nameAr, descriptionEn, descriptionAr, iconUrl, isActive, createdAt, updatedAt)
 ```
 
+## Availability & Doctor Schedules (`features/availability/`)
+
+Doctor schedule management and public slot calculation.
+
+| Method | Path | Request body | Response body | Status | Role |
+|---|---|---|---|---|---|
+| GET | `/api/v1/doctors/me/schedules` | — | `List<ScheduleResponse>` | 200 | `DOCTOR` |
+| POST | `/api/v1/doctors/me/schedules` | `CreateScheduleRequest` | `ScheduleResponse` | 201 (`Location` header) | `DOCTOR` |
+| DELETE | `/api/v1/doctors/me/schedules/{id}` | — | — | 204 | `DOCTOR` |
+| GET | `/api/v1/doctors/me/schedules/overrides` | — | `List<ScheduleOverrideResponse>` | 200 | `DOCTOR` |
+| POST | `/api/v1/doctors/me/schedules/overrides` | `CreateScheduleOverrideRequest` | `ScheduleOverrideResponse` | 201 (`Location` header) | `DOCTOR` |
+| DELETE | `/api/v1/doctors/me/schedules/overrides/{id}` | — | — | 204 | `DOCTOR` |
+| GET | `/api/v1/availability/doctors/{doctorId}` | — | `List<AvailableSlotDto>` | 200 | Public |
+
+```
+CreateScheduleRequest(clinicId, dayOfWeek: @NotNull DayOfWeek, startTime: @NotNull LocalTime, endTime: @NotNull LocalTime, slotDurationMinutes: @Min(5) @Max(240))
+ScheduleResponse(id, doctorId, clinicId, dayOfWeek, startTime, endTime, slotDurationMinutes, isActive)
+CreateScheduleOverrideRequest(clinicId, overrideDate: @NotNull LocalDate, isUnavailable, customStartTime, customEndTime, reason)
+ScheduleOverrideResponse(id, doctorId, clinicId, overrideDate, isUnavailable, customStartTime, customEndTime, reason, createdAt)
+AvailableSlotDto(date, startTime, endTime, doctorId, clinicId)
+```
+
+## Search (`features/availability/`)
+
+Multi-criteria public search for doctors and clinics.
+
+| Method | Path | Query Parameters | Response body | Status | Role |
+|---|---|---|---|---|---|
+| GET | `/api/v1/search/doctors` | `query`, `specialty`, `clinicId`, `city`, `minPrice`, `maxPrice`, `availableDate` | `List<DoctorSearchResult>` | 200 | Public |
+| GET | `/api/v1/search/clinics` | `query`, `specialty`, `city` | `List<ClinicSearchResult>` | 200 | Public |
+
+```
+DoctorSearchResult(doctorId, name, email, phone, bio, specialties: List<String>, pricePerVisit, affiliatedClinicIds: List<UUID>)
+ClinicSearchResult(clinicId, name, address: AddressDto, phone, specialties: List<String>, facilities: List<String>, ratingAvg)
+```
+
 ## Error responses
 
 Every handled exception maps to a `BaseResponseBody.Fail` envelope via `HealthCareExceptionHandler`:
@@ -169,7 +205,6 @@ Every handled exception maps to a `BaseResponseBody.Fail` envelope via `HealthCa
 
 ## Not built yet (tracked, out of scope of this pass)
 
-- Doctor / Clinic availability slot generation & search (Phase 3).
 - Reservations & appointment booking (Phase 4).
 - Notifications (Phase 5).
 - Reviews & ratings (Phase 6).
