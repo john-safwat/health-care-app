@@ -1,5 +1,6 @@
 # Walkthroughs Index
 
+- [2026-08-15 — Payments & gateway integration](2026-08-15_payments-and-gateway.md) — introduced `features/payment/` vertical slice with `Payment` aggregate, `V9__create_payment_tables.sql` migration, patient checkout, reservation confirmation, refund workflows, and platform payment ledger.
 - [2026-08-15 — Telemedicine & consultation chat](2026-08-15_telemedicine-and-chat.md) — introduced `features/telemedicine/` vertical slice with `TelemedicineSession` and `TelemedicineMessage` entities, `V8__create_telemedicine_tables.sql` migration, session lifecycle controls, and real-time in-session chat.
 - [2026-08-15 — Platform admin dashboard & management](2026-08-15_admin-dashboard.md) — introduced `AdminDashboardService` and `AdminDashboardController` with platform-wide KPI counters, clinic approval moderation, user directory queries, and review moderation.
 - [2026-08-15 — Reviews & ratings](2026-08-15_reviews-and-ratings.md) — introduced `features/review/` vertical slice with `Review` aggregate, `V7__create_review_tables.sql` migration, verified completed appointment validation, average rating calculations, and public review summary endpoints.

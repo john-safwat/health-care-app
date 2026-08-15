@@ -275,6 +275,24 @@ TelemedicineSessionResponse(id, reservationId, doctorId, doctorName, patientId, 
 TelemedicineMessageResponse(id, sessionId, senderId, senderName, content, attachmentUrl, sentAt, isRead)
 ```
 
+## Payments & Transactions (`features/payment/`)
+
+Consultation reservation payments, transaction history, and admin refund management.
+
+| Method | Path | Request body | Response body | Status | Role |
+|---|---|---|---|---|---|
+| POST | `/api/v1/patients/me/payments/checkout` | `CheckoutRequest` | `PaymentResponse` | 201 (`Location` header) | `PATIENT` |
+| GET | `/api/v1/patients/me/payments` | — | `List<PaymentResponse>` | 200 | `PATIENT` |
+| GET | `/api/v1/payments/reservation/{reservationId}` | — | `PaymentResponse` | 200 | Authenticated Participant |
+| GET | `/api/v1/admins/payments` | — | `List<PaymentResponse>` | 200 | `ADMIN` |
+| POST | `/api/v1/admins/payments/{id}/refund` | `RefundRequest` | `PaymentResponse` | 200 | `ADMIN` |
+
+```
+CheckoutRequest(reservationId: @NotNull UUID, paymentMethod: @NotNull PaymentMethod)
+RefundRequest(reason: @Size(max=500) String)
+PaymentResponse(id, reservationId, patientId, patientName, amount, currency, paymentMethod, paymentStatus, transactionReference, refundReason, createdAt, updatedAt)
+```
+
 ## Error responses
 
 Every handled exception maps to a `BaseResponseBody.Fail` envelope via `HealthCareExceptionHandler`:
@@ -288,5 +306,4 @@ Every handled exception maps to a `BaseResponseBody.Fail` envelope via `HealthCa
 
 ## Not built yet (tracked, out of scope of this pass)
 
-- Payment gateways (Phase 9).
 - Refresh-token cleanup job.

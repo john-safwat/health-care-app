@@ -1,0 +1,50 @@
+package com.elevate.health_care.features.payment.controller;
+
+import com.elevate.health_care.common.respose.BaseResponseBody;
+import com.elevate.health_care.features.auth.enitity.AppUser;
+import com.elevate.health_care.features.payment.dto.CheckoutRequest;
+import com.elevate.health_care.features.payment.dto.PaymentResponse;
+import com.elevate.health_care.features.payment.service.PaymentService;
+import jakarta.validation.Valid;
+import java.net.URI;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * Patient checkout and transaction history endpoints.
+ * Gated to {@code PATIENT} role. Mapped at {@code /v1/patients/me/payments}.
+ */
+@RestController
+@RequestMapping("/v1/patients/me/payments")
+@RequiredArgsConstructor
+@PreAuthorize("hasRole('PATIENT')")
+public class PatientPaymentController {
+
+    private final PaymentService paymentService;
+
+    @PostMapping("/checkout")
+    public ResponseEntity<BaseResponseBody<PaymentResponse>> checkout(
+            @AuthenticationPrincipal AppUser principal,
+            @Valid @RequestBody CheckoutRequest request) {
+        PaymentResponse response = paymentService.checkout(principal.getId(), request);
+        return ResponseEntity
+                .created(URI.create("/api/v1/patients/me/payments/" + response.id()))
+                .body(BaseResponseBody.success(response, "Payment completed successfully", HttpStatus.CREATED));
+    }
+
+    @GetMapping
+    public ResponseEntity<BaseResponseBody<List<PaymentResponse>>> getMyPayments(
+            @AuthenticationPrincipal AppUser principal) {
+        List<PaymentResponse> response = paymentService.getMyPayments(principal.getId());
+        return BaseResponseBody.toResponseEntity(BaseResponseBody.success(response, "OK", HttpStatus.OK));
+    }
+}

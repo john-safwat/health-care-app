@@ -253,6 +253,24 @@ Entity: `features/telemedicine/entity/TelemedicineMessage.java`.
 
 Index: `idx_telemed_messages_session` on `(session_id, sent_at ASC)`.
 
+### `payments` — consultation reservation payments & transactions
+Entity: `features/payment/entity/Payment.java` (extends `BaseEntity`).
+
+| column | type | notes |
+| --- | --- | --- |
+| `id` | uuid PK | generated |
+| `reservation_id` | uuid FK → `reservations.id`, unique | 1:1 with reservation |
+| `patient_id` | uuid FK → `users.id` | paying patient account id |
+| `amount` | numeric(10, 2) not null | payment amount |
+| `currency` | varchar(10) not null, default `'EGP'` | currency code |
+| `payment_method` | varchar(50) not null | `CREDIT_CARD`, `WALLET`, `CASH`, `FAWRY` |
+| `payment_status` | varchar(30) not null | `PENDING`, `COMPLETED`, `FAILED`, `REFUNDED` |
+| `transaction_reference` | varchar(100) unique not null | gateway transaction reference ID |
+| `refund_reason` | varchar(500) | refund notes / reason |
+| `created_at`, `created_by`, `updated_at`, `updated_by` | timestamptz / varchar | from `BaseEntity` |
+
+Indexes: `idx_payments_patient` on `(patient_id, payment_status)`, `idx_payments_status` on `(payment_status, created_at DESC)`.
+
 ### `refresh_tokens` — issued-refresh-token revocation store
 Entity: `features/auth/enitity/RefreshToken.java`. `@ManyToOne` (unidirectional — no back-reference collection on `AppUser`) to `users`.
 
@@ -273,4 +291,4 @@ One row is inserted every time a token pair is minted (login, any `register*`, o
 - `@MapsId` one-to-one associations default to `LAZY` (`CLAUDE.md` §5.2).
 - The `users.email` / `users.phone` unique constraints are the authority for duplicate-registration detection — `AuthServiceImpl` catches `DataIntegrityViolationException` and rethrows a typed domain exception rather than pre-checking with a SELECT (`CLAUDE.md` §10).
 - Identity equality on every entity is by database `id` only (no `@Data` on entities — `CLAUDE.md` §5.2).
-- Schema evolution is managed via Flyway migrations (`V1__baseline_existing_schema.sql`, `V2__create_clinic_tables.sql`, `V3__create_specialty_tables.sql`, `V4__create_availability_tables.sql`, `V5__create_reservation_tables.sql`, `V6__create_notification_tables.sql`, `V7__create_review_tables.sql`, `V8__create_telemedicine_tables.sql`) with Hibernate `ddl-auto=validate`.
+- Schema evolution is managed via Flyway migrations (`V1__baseline_existing_schema.sql`, `V2__create_clinic_tables.sql`, `V3__create_specialty_tables.sql`, `V4__create_availability_tables.sql`, `V5__create_reservation_tables.sql`, `V6__create_notification_tables.sql`, `V7__create_review_tables.sql`, `V8__create_telemedicine_tables.sql`, `V9__create_payment_tables.sql`) with Hibernate `ddl-auto=validate`.

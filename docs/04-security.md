@@ -43,6 +43,7 @@
 - **Notifications** (`features/notification/controller/NotificationController.java`) exposes `GET /api/v1/notifications`, `GET /api/v1/notifications/unread-count`, `PATCH /api/v1/notifications/{id}/read`, and `PATCH /api/v1/notifications/read-all` for all authenticated users.
 - **Reviews & Ratings** (`features/review/controller/PatientReviewController.java` & `PublicReviewController.java`) exposes self-service review submission and deletion for `PATIENT` role alongside public doctor and clinic review summaries (`GET /api/v1/reviews/**`).
 - **Telemedicine & Chat** (`features/telemedicine/controller/TelemedicineController.java`) exposes video room session initialization, lifecycle control, and in-room chat messages (`/api/v1/telemedicine/**`), strictly authorized to the specific doctor and patient participating in the consultation.
+- **Payments & Transactions** (`features/payment/controller/PatientPaymentController.java`, `PaymentController.java`, `AdminPaymentController.java`) exposes self-service checkout and payment history for `PATIENT` role, reservation payment queries for consultation participants, and system-wide payment ledger and refund processing for `ADMIN` role.
 
 `common/exception/EntityNotFoundException.java` (new) is thrown by every profile/sub-resource lookup and mapped to `404` (`error.entityNotFound`) by `HealthCareExceptionHandler`.
 
