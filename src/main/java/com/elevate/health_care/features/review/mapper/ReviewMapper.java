@@ -17,10 +17,12 @@ public interface ReviewMapper {
     @Mapping(target = "updatedAt", ignore = true)
     @Mapping(target = "createdBy", ignore = true)
     @Mapping(target = "updatedBy", ignore = true)
+    @Mapping(source = "isAnonymous", target = "anonymous")
     Review toEntity(CreateReviewRequest request);
 
     @Mapping(target = "patientName", ignore = true)
     @Mapping(target = "doctorName", ignore = true)
     @Mapping(target = "clinicName", ignore = true)
+    @Mapping(source = "anonymous", target = "isAnonymous")
     ReviewResponse toResponse(Review review);
 }

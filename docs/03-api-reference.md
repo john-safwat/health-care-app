@@ -113,12 +113,18 @@ WorkingHoursDto(dayOfWeek: @NotNull DayOfWeek, openTime: @NotNull LocalTime, clo
 ## Admin & Clinic Admin (`features/admin/`)
 
 ### Platform Admin (`/api/v1/admins`)
-Self-service only: `adminId` is always the authenticated principal's id (`AdminProfile.id == AppUser.id` via `@MapsId`). Required role: `ADMIN`.
+Platform overview, clinic approval moderation, user directory, and self-service admin profile. Required role: `ADMIN`.
 
 | Method | Path | Request body | Response body | Status |
 |---|---|---|---|---|
 | GET | `/api/v1/admins/me` | — | `AdminProfileResponse` | 200 |
 | PATCH | `/api/v1/admins/me` | `AdminProfileUpdateRequest` | `AdminProfileResponse` | 200 |
+| GET | `/api/v1/admins/dashboard/stats` | — | `DashboardStatsResponse` | 200 |
+| GET | `/api/v1/admins/clinics` | — (`status` query param) | `List<ClinicResponse>` | 200 |
+| PATCH | `/api/v1/admins/clinics/{id}/approve` | — | `ClinicResponse` | 200 |
+| PATCH | `/api/v1/admins/clinics/{id}/reject` | `ClinicApprovalRequest` | `ClinicResponse` | 200 |
+| GET | `/api/v1/admins/users` | — (`role`, `search` query params) | `List<UserSummaryResponse>` | 200 |
+| DELETE | `/api/v1/admins/reviews/{id}` | — | `void` | 200 |
 
 ### Clinic Admin (`/api/v1/clinic-admins`)
 Scoped to the authenticated clinic admin's assigned clinic. Required role: `CLINIC_ADMIN`.
@@ -133,6 +139,9 @@ Scoped to the authenticated clinic admin's assigned clinic. Required role: `CLIN
 ```
 AdminProfileResponse(id, name, email, phone, department, permissionsLevel)
 AdminProfileUpdateRequest(department)
+DashboardStatsResponse(totalPatients, totalDoctors, totalClinics, pendingClinics, totalReservations, totalReviews, totalRevenue, reservationsByStatus)
+UserSummaryResponse(id, name, email, phone, role, createdAt)
+ClinicApprovalRequest(reason)
 ClinicAdminProfileResponse(id, name, email, phone, permissionsLevel, clinicId)
 ClinicAdminProfileUpdateRequest(permissionsLevel)
 InviteDoctorRequest(doctorEmail: @NotBlank @Email)
@@ -261,7 +270,6 @@ Every handled exception maps to a `BaseResponseBody.Fail` envelope via `HealthCa
 
 ## Not built yet (tracked, out of scope of this pass)
 
-- Platform-wide admin dashboard management views (Phase 7).
 - Telemedicine & chat (Phase 8).
 - Payment gateways (Phase 9).
 - Refresh-token cleanup job.
