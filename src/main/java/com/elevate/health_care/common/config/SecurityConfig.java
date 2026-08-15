@@ -53,7 +53,8 @@ public class SecurityConfig {
                                 "/v1/specialties",
                                 "/v1/specialties/*",
                                 "/v1/availability/**",
-                                "/v1/search/**").permitAll()
+                                "/v1/search/**",
+                                "/v1/reviews/**").permitAll()
                         .anyRequest().authenticated()
                 )
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

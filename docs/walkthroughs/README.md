@@ -1,5 +1,6 @@
 # Walkthroughs Index
 
+- [2026-08-15 — Reviews & ratings](2026-08-15_reviews-and-ratings.md) — introduced `features/review/` vertical slice with `Review` aggregate, `V7__create_review_tables.sql` migration, verified completed appointment validation, average rating calculations, and public review summary endpoints.
 - [2026-08-15 — In-app notifications & domain events](2026-08-15_notifications-and-events.md) — introduced `features/notification/` vertical slice with `Notification` aggregate, `V6__create_notification_tables.sql` migration, `AppointmentDomainEvent` decoupled event listeners, and user notification center endpoints.
 - [2026-08-15 — Reservations / appointment booking](2026-08-15_reservations-and-booking.md) — introduced `features/reservation/` vertical slice with `Reservation` aggregate, `V5__create_reservation_tables.sql` migration, double-booking collision prevention, dependent IDOR protection, and patient/doctor/clinic-admin appointment workflows.
 - [2026-08-15 — Doctor schedules, availability slots, and multi-criteria search](2026-08-15_availability-and-search.md) — introduced `features/availability/` vertical slice with `DoctorSchedule`, `DoctorScheduleOverride`, dynamic slot slicing, multi-criteria doctor and clinic search, and public search/availability endpoints.

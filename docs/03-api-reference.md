@@ -230,6 +230,24 @@ NotificationResponse(id, recipientId, title, message, notificationType, referenc
 UnreadCountResponse(unreadCount: long)
 ```
 
+## Reviews & Ratings (`features/review/`)
+
+Verified patient consultation reviews and ratings for doctors and clinics.
+
+| Method | Path | Request body | Response body | Status | Role |
+|---|---|---|---|---|---|
+| POST | `/api/v1/patients/me/reviews` | `CreateReviewRequest` | `ReviewResponse` | 201 (`Location` header) | `PATIENT` |
+| GET | `/api/v1/patients/me/reviews` | — | `List<ReviewResponse>` | 200 | `PATIENT` |
+| DELETE | `/api/v1/patients/me/reviews/{id}` | — | `void` | 200 | `PATIENT` |
+| GET | `/api/v1/reviews/doctors/{doctorId}` | — | `ReviewSummaryResponse` | 200 | Public |
+| GET | `/api/v1/reviews/clinics/{clinicId}` | — | `ReviewSummaryResponse` | 200 | Public |
+
+```
+CreateReviewRequest(reservationId: @NotNull UUID, rating: @NotNull @Min(1) @Max(5) Integer, comment: @Size(max=2000), isAnonymous: boolean)
+ReviewResponse(id, reservationId, patientId, patientName, doctorId, doctorName, clinicId, clinicName, rating, comment, isAnonymous, createdAt)
+ReviewSummaryResponse(averageRating: double, totalReviews: long, reviews: List<ReviewResponse>)
+```
+
 ## Error responses
 
 Every handled exception maps to a `BaseResponseBody.Fail` envelope via `HealthCareExceptionHandler`:
@@ -243,7 +261,6 @@ Every handled exception maps to a `BaseResponseBody.Fail` envelope via `HealthCa
 
 ## Not built yet (tracked, out of scope of this pass)
 
-- Reviews & ratings (Phase 6).
 - Platform-wide admin dashboard management views (Phase 7).
 - Telemedicine & chat (Phase 8).
 - Payment gateways (Phase 9).
