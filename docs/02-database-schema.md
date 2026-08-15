@@ -221,6 +221,38 @@ Entity: `features/review/entity/Review.java` (extends `BaseEntity`).
 
 Indexes: `idx_reviews_doctor` on `(doctor_id, rating, created_at DESC)`, `idx_reviews_clinic` on `(clinic_id, rating, created_at DESC)`.
 
+### `telemedicine_sessions` — video consultation rooms
+Entity: `features/telemedicine/entity/TelemedicineSession.java` (extends `BaseEntity`).
+
+| column | type | notes |
+| --- | --- | --- |
+| `id` | uuid PK | generated |
+| `reservation_id` | uuid FK → `reservations.id`, unique | 1:1 with telemedicine reservation |
+| `doctor_id` | uuid FK → `users.id` | doctor account id |
+| `patient_id` | uuid FK → `users.id` | patient account id |
+| `room_id` | varchar(100) unique not null | video consultation room identifier |
+| `session_status` | varchar(30) not null | `SCHEDULED`, `ACTIVE`, `ENDED` |
+| `started_at` | timestamptz | start timestamp |
+| `ended_at` | timestamptz | end timestamp |
+| `created_at`, `created_by`, `updated_at`, `updated_by` | timestamptz / varchar | from `BaseEntity` |
+
+Indexes: `idx_telemed_patient` on `(patient_id, session_status)`, `idx_telemed_doctor` on `(doctor_id, session_status)`.
+
+### `telemedicine_messages` — consultation in-room chat messages
+Entity: `features/telemedicine/entity/TelemedicineMessage.java`.
+
+| column | type | notes |
+| --- | --- | --- |
+| `id` | uuid PK | generated |
+| `session_id` | uuid FK → `telemedicine_sessions.id` | session reference |
+| `sender_id` | uuid FK → `users.id` | sender account id |
+| `content` | text not null | message content |
+| `attachment_url` | varchar(500) | optional file/image attachment |
+| `sent_at` | timestamptz not null | send timestamp |
+| `is_read` | boolean not null, default `false` | read receipt |
+
+Index: `idx_telemed_messages_session` on `(session_id, sent_at ASC)`.
+
 ### `refresh_tokens` — issued-refresh-token revocation store
 Entity: `features/auth/enitity/RefreshToken.java`. `@ManyToOne` (unidirectional — no back-reference collection on `AppUser`) to `users`.
 
@@ -241,4 +273,4 @@ One row is inserted every time a token pair is minted (login, any `register*`, o
 - `@MapsId` one-to-one associations default to `LAZY` (`CLAUDE.md` §5.2).
 - The `users.email` / `users.phone` unique constraints are the authority for duplicate-registration detection — `AuthServiceImpl` catches `DataIntegrityViolationException` and rethrows a typed domain exception rather than pre-checking with a SELECT (`CLAUDE.md` §10).
 - Identity equality on every entity is by database `id` only (no `@Data` on entities — `CLAUDE.md` §5.2).
-- Schema evolution is managed via Flyway migrations (`V1__baseline_existing_schema.sql`, `V2__create_clinic_tables.sql`, `V3__create_specialty_tables.sql`, `V4__create_availability_tables.sql`, `V5__create_reservation_tables.sql`, `V6__create_notification_tables.sql`, `V7__create_review_tables.sql`) with Hibernate `ddl-auto=validate`.
+- Schema evolution is managed via Flyway migrations (`V1__baseline_existing_schema.sql`, `V2__create_clinic_tables.sql`, `V3__create_specialty_tables.sql`, `V4__create_availability_tables.sql`, `V5__create_reservation_tables.sql`, `V6__create_notification_tables.sql`, `V7__create_review_tables.sql`, `V8__create_telemedicine_tables.sql`) with Hibernate `ddl-auto=validate`.

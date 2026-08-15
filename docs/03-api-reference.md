@@ -257,6 +257,24 @@ ReviewResponse(id, reservationId, patientId, patientName, doctorId, doctorName, 
 ReviewSummaryResponse(averageRating: double, totalReviews: long, reviews: List<ReviewResponse>)
 ```
 
+## Telemedicine & Consultation Chat (`features/telemedicine/`)
+
+Real-time telemedicine video consultation sessions and in-room chat messages. Restricted to consultation participants (patient and doctor).
+
+| Method | Path | Request body | Response body | Status | Role |
+|---|---|---|---|---|---|
+| GET | `/api/v1/telemedicine/sessions/reservation/{reservationId}` | — | `TelemedicineSessionResponse` | 200 | Authenticated Participant |
+| POST | `/api/v1/telemedicine/sessions/{id}/start` | — | `TelemedicineSessionResponse` | 200 | Authenticated Participant |
+| POST | `/api/v1/telemedicine/sessions/{id}/end` | — | `TelemedicineSessionResponse` | 200 | Authenticated Participant |
+| GET | `/api/v1/telemedicine/sessions/{id}/messages` | — | `List<TelemedicineMessageResponse>` | 200 | Authenticated Participant |
+| POST | `/api/v1/telemedicine/sessions/{id}/messages` | `SendMessageRequest` | `TelemedicineMessageResponse` | 201 (`Location` header) | Authenticated Participant |
+
+```
+SendMessageRequest(content: @NotBlank String, attachmentUrl: String)
+TelemedicineSessionResponse(id, reservationId, doctorId, doctorName, patientId, patientName, roomId, sessionStatus, startedAt, endedAt, createdAt)
+TelemedicineMessageResponse(id, sessionId, senderId, senderName, content, attachmentUrl, sentAt, isRead)
+```
+
 ## Error responses
 
 Every handled exception maps to a `BaseResponseBody.Fail` envelope via `HealthCareExceptionHandler`:
@@ -270,6 +288,5 @@ Every handled exception maps to a `BaseResponseBody.Fail` envelope via `HealthCa
 
 ## Not built yet (tracked, out of scope of this pass)
 
-- Telemedicine & chat (Phase 8).
 - Payment gateways (Phase 9).
 - Refresh-token cleanup job.

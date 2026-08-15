@@ -1,5 +1,6 @@
 # Walkthroughs Index
 
+- [2026-08-15 — Telemedicine & consultation chat](2026-08-15_telemedicine-and-chat.md) — introduced `features/telemedicine/` vertical slice with `TelemedicineSession` and `TelemedicineMessage` entities, `V8__create_telemedicine_tables.sql` migration, session lifecycle controls, and real-time in-session chat.
 - [2026-08-15 — Platform admin dashboard & management](2026-08-15_admin-dashboard.md) — introduced `AdminDashboardService` and `AdminDashboardController` with platform-wide KPI counters, clinic approval moderation, user directory queries, and review moderation.
 - [2026-08-15 — Reviews & ratings](2026-08-15_reviews-and-ratings.md) — introduced `features/review/` vertical slice with `Review` aggregate, `V7__create_review_tables.sql` migration, verified completed appointment validation, average rating calculations, and public review summary endpoints.
 - [2026-08-15 — In-app notifications & domain events](2026-08-15_notifications-and-events.md) — introduced `features/notification/` vertical slice with `Notification` aggregate, `V6__create_notification_tables.sql` migration, `AppointmentDomainEvent` decoupled event listeners, and user notification center endpoints.
