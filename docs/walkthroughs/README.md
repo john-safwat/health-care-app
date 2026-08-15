@@ -1,5 +1,6 @@
 # Walkthroughs Index
 
+- [2026-08-15 — In-app notifications & domain events](2026-08-15_notifications-and-events.md) — introduced `features/notification/` vertical slice with `Notification` aggregate, `V6__create_notification_tables.sql` migration, `AppointmentDomainEvent` decoupled event listeners, and user notification center endpoints.
 - [2026-08-15 — Reservations / appointment booking](2026-08-15_reservations-and-booking.md) — introduced `features/reservation/` vertical slice with `Reservation` aggregate, `V5__create_reservation_tables.sql` migration, double-booking collision prevention, dependent IDOR protection, and patient/doctor/clinic-admin appointment workflows.
 - [2026-08-15 — Doctor schedules, availability slots, and multi-criteria search](2026-08-15_availability-and-search.md) — introduced `features/availability/` vertical slice with `DoctorSchedule`, `DoctorScheduleOverride`, dynamic slot slicing, multi-criteria doctor and clinic search, and public search/availability endpoints.
 - [2026-08-15 — Specialty catalog & localization](2026-08-15_specialty-catalog-and-matching.md) — introduced `features/specialty/` vertical slice with `Specialty` aggregate root, `V3__create_specialty_tables.sql` migration, bilingual localization support, and public catalog endpoints.

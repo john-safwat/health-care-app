@@ -54,6 +54,8 @@ class ReservationServiceImplTest {
     private ClinicAdminProfileRepository clinicAdminProfileRepository;
     @Mock
     private AuthRepository authRepository;
+    @Mock
+    private org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     private ReservationMapper reservationMapper;
     private ReservationServiceImpl reservationService;
@@ -68,7 +70,8 @@ class ReservationServiceImplTest {
                 patientProfileRepository,
                 clinicRepository,
                 clinicAdminProfileRepository,
-                authRepository
+                authRepository,
+                eventPublisher
         );
     }
 

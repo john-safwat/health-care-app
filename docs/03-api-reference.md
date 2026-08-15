@@ -214,6 +214,22 @@ CancelReservationRequest(reason: @Size(max=500))
 UpdateReservationStatusRequest(status: @NotNull ReservationStatus, reason: @Size(max=500))
 ```
 
+## Notifications (`features/notification/`)
+
+In-app user notification center and domain event alerts.
+
+| Method | Path | Query Parameters | Response body | Status | Role |
+|---|---|---|---|---|---|
+| GET | `/api/v1/notifications` | `unreadOnly` (boolean) | `List<NotificationResponse>` | 200 | Authenticated |
+| GET | `/api/v1/notifications/unread-count` | — | `UnreadCountResponse` | 200 | Authenticated |
+| PATCH | `/api/v1/notifications/{id}/read` | — | `NotificationResponse` | 200 | Authenticated |
+| PATCH | `/api/v1/notifications/read-all` | — | `void` | 200 | Authenticated |
+
+```
+NotificationResponse(id, recipientId, title, message, notificationType, referenceId, isRead, readAt, createdAt)
+UnreadCountResponse(unreadCount: long)
+```
+
 ## Error responses
 
 Every handled exception maps to a `BaseResponseBody.Fail` envelope via `HealthCareExceptionHandler`:
@@ -227,7 +243,6 @@ Every handled exception maps to a `BaseResponseBody.Fail` envelope via `HealthCa
 
 ## Not built yet (tracked, out of scope of this pass)
 
-- Notifications (Phase 5).
 - Reviews & ratings (Phase 6).
 - Platform-wide admin dashboard management views (Phase 7).
 - Telemedicine & chat (Phase 8).

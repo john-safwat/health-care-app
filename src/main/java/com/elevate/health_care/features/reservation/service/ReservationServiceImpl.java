@@ -45,6 +45,7 @@ public class ReservationServiceImpl implements ReservationService {
     private final ClinicRepository clinicRepository;
     private final ClinicAdminProfileRepository clinicAdminProfileRepository;
     private final AuthRepository authRepository;
+    private final org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     @Override
     @Transactional
@@ -91,6 +92,17 @@ public class ReservationServiceImpl implements ReservationService {
         reservation.setStatus(ReservationStatus.PENDING_CONFIRMATION);
 
         Reservation saved = reservationRepository.save(reservation);
+
+        // Publish booking event
+        eventPublisher.publishEvent(new com.elevate.health_care.features.notification.event.AppointmentDomainEvent(
+                saved.getId(),
+                saved.getPatientId(),
+                saved.getDoctorId(),
+                saved.getClinicId(),
+                com.elevate.health_care.features.notification.entity.NotificationType.APPOINTMENT_BOOKED,
+                saved.getAppointmentDate() + " at " + saved.getStartTime()
+        ));
+
         return buildResponse(saved);
     }
 
@@ -187,6 +199,17 @@ public class ReservationServiceImpl implements ReservationService {
         reservation.setCancelledBy(currentUserId.toString());
 
         Reservation updated = reservationRepository.save(reservation);
+
+        // Publish cancel event
+        eventPublisher.publishEvent(new com.elevate.health_care.features.notification.event.AppointmentDomainEvent(
+                updated.getId(),
+                updated.getPatientId(),
+                updated.getDoctorId(),
+                updated.getClinicId(),
+                com.elevate.health_care.features.notification.entity.NotificationType.APPOINTMENT_CANCELLED,
+                request != null ? request.reason() : "Cancelled by user"
+        ));
+
         return buildResponse(updated);
     }
 
@@ -203,6 +226,24 @@ public class ReservationServiceImpl implements ReservationService {
         }
 
         Reservation updated = reservationRepository.save(reservation);
+
+        // Map status to notification event
+        com.elevate.health_care.features.notification.entity.NotificationType eventType = switch (request.status()) {
+            case CONFIRMED -> com.elevate.health_care.features.notification.entity.NotificationType.APPOINTMENT_CONFIRMED;
+            case CANCELLED -> com.elevate.health_care.features.notification.entity.NotificationType.APPOINTMENT_CANCELLED;
+            case COMPLETED -> com.elevate.health_care.features.notification.entity.NotificationType.APPOINTMENT_COMPLETED;
+            default -> com.elevate.health_care.features.notification.entity.NotificationType.GENERAL;
+        };
+
+        eventPublisher.publishEvent(new com.elevate.health_care.features.notification.event.AppointmentDomainEvent(
+                updated.getId(),
+                updated.getPatientId(),
+                updated.getDoctorId(),
+                updated.getClinicId(),
+                eventType,
+                "Status updated to " + request.status()
+        ));
+
         return buildResponse(updated);
     }
 

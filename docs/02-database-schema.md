@@ -187,6 +187,23 @@ Entity: `features/reservation/entity/Reservation.java` (extends `BaseEntity`).
 
 Index: `idx_reservations_doctor_slot` on `(doctor_id, appointment_date, start_time, status)`.
 
+### `notifications` — user in-app notifications
+Entity: `features/notification/entity/Notification.java` (extends `BaseEntity`).
+
+| column | type | notes |
+| --- | --- | --- |
+| `id` | uuid PK | generated |
+| `recipient_id` | uuid FK → `users.id` | recipient account id |
+| `title` | varchar(200) not null | notification headline |
+| `message` | text not null | notification body |
+| `notification_type` | varchar(50) not null | `APPOINTMENT_BOOKED`, `APPOINTMENT_CONFIRMED`, `APPOINTMENT_CANCELLED`, `APPOINTMENT_COMPLETED`, `CLINIC_INVITATION`, `GENERAL` |
+| `reference_id` | uuid | related entity UUID (e.g. reservation id) |
+| `is_read` | boolean not null, default `false` | read status |
+| `read_at` | timestamptz | timestamp when opened/read |
+| `created_at`, `created_by`, `updated_at`, `updated_by` | timestamptz / varchar | from `BaseEntity` |
+
+Index: `idx_notifications_recipient_unread` on `(recipient_id, is_read, created_at DESC)`.
+
 ### `refresh_tokens` — issued-refresh-token revocation store
 Entity: `features/auth/enitity/RefreshToken.java`. `@ManyToOne` (unidirectional — no back-reference collection on `AppUser`) to `users`.
 
@@ -207,4 +224,4 @@ One row is inserted every time a token pair is minted (login, any `register*`, o
 - `@MapsId` one-to-one associations default to `LAZY` (`CLAUDE.md` §5.2).
 - The `users.email` / `users.phone` unique constraints are the authority for duplicate-registration detection — `AuthServiceImpl` catches `DataIntegrityViolationException` and rethrows a typed domain exception rather than pre-checking with a SELECT (`CLAUDE.md` §10).
 - Identity equality on every entity is by database `id` only (no `@Data` on entities — `CLAUDE.md` §5.2).
-- Schema evolution is managed via Flyway migrations (`V1__baseline_existing_schema.sql`, `V2__create_clinic_tables.sql`, `V3__create_specialty_tables.sql`, `V4__create_availability_tables.sql`, `V5__create_reservation_tables.sql`) with Hibernate `ddl-auto=validate`.
+- Schema evolution is managed via Flyway migrations (`V1__baseline_existing_schema.sql`, `V2__create_clinic_tables.sql`, `V3__create_specialty_tables.sql`, `V4__create_availability_tables.sql`, `V5__create_reservation_tables.sql`, `V6__create_notification_tables.sql`) with Hibernate `ddl-auto=validate`.
