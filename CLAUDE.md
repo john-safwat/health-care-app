@@ -5,7 +5,7 @@
 >
 > A task does not end with the code compiling or the endpoint responding `200`. **A task ends only when the relevant `docs/*.md` files have been updated** to reflect the change (see §22 — Post-Task Documentation Updates). Any PR that changes behaviour without touching the matching docs is incomplete.
 >
-> Scope: the Spring Boot backend at the repository root (group `com.elevate`, artifact `health_care`, Java 26, Maven, Spring Boot 4.1.0). This service handles **healthcare data** — patients, providers, appointments, and clinical records are treated as sensitive by default (see §11 — Security & PHI Handling) even before a formal compliance programme is defined.
+> Scope: the Spring Boot backend at the repository root (group `com.elevate`, artifact `health_care`, Java 17 LTS, Maven, Spring Boot 4.1.0). This service handles **healthcare data** — patients, providers, appointments, and clinical records are treated as sensitive by default (see §11 — Security & PHI Handling) even before a formal compliance programme is defined.
 
 ---
 

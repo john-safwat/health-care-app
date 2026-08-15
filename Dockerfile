@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # ---- Build stage ----
-FROM eclipse-temurin:26-jdk-alpine AS build
+FROM eclipse-temurin:17-jdk-alpine AS build
 WORKDIR /app
 
 COPY .mvn/ .mvn/
@@ -12,7 +12,7 @@ COPY src/ src/
 RUN ./mvnw -B clean package -DskipTests
 
 # ---- Runtime stage ----
-FROM eclipse-temurin:26-jre-alpine AS runtime
+FROM eclipse-temurin:17-jre-alpine AS runtime
 
 RUN addgroup -S spring && adduser -S spring -G spring
 WORKDIR /app

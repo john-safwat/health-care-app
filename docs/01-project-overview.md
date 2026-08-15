@@ -1,6 +1,6 @@
 # Project Overview
 
-Elevate Health Care backend — Spring Boot 4.1.0, Java 26, Maven. Group `com.elevate`, artifact `health_care`.
+Elevate Health Care backend — Spring Boot 4.1.0, Java 17 LTS, Maven. Group `com.elevate`, artifact `health_care`.
 
 ## Architecture baseline
 
